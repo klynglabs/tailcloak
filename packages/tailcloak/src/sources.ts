@@ -79,7 +79,7 @@ interface Sources {
 }
 
 const CUSTOM_MERGE_RE =
-  /\b(?:extendTailwindMerge|createTailwindMerge|createTwMerge)\b|["']cn\/config["']/;
+  /\b(?:extendTailwindMerge|createTailwindMerge|createTwMerge)\b|["']cn\/(?:config|engine)["']/;
 
 const fileCache = new Map<string, FileEntry>();
 

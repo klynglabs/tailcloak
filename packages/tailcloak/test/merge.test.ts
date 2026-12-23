@@ -107,10 +107,10 @@ describe("createMergeRuntime", () => {
     expect(await createMergeRuntime(config)).toBeNull();
   });
 
-  test("warns about a custom merge config until `merge` is set", async () => {
+  test.each(["cn/config", "cn/engine"])("warns about %s until `merge` is set", async (source) => {
     const root = tree({
       "app.css": css,
-      "utils.ts": `import { createCn } from "cn/config";`,
+      "utils.ts": `import { createCn } from "${source}";`,
       "node_modules/cn/package.json": `{ "exports": "./index.mjs" }`,
       "node_modules/cn/index.mjs": `export const twMerge = (classes) => classes;`,
     });
