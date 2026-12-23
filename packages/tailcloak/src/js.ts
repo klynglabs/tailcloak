@@ -90,12 +90,11 @@ function tokenize(
 ): Token[] {
   const raw = code.slice(target.start, target.end);
   const tokens: Token[] = [];
-  const re = /\S+/g;
-  for (let m = re.exec(raw); m; m = re.exec(raw)) {
-    const start = m.index;
-    const end = m.index + m[0].length;
+  for (const match of raw.matchAll(/\S+/g)) {
+    const [value] = match;
+    const start = match.index;
+    const end = start + value.length;
     const partial = (target.openStart && start === 0) || (target.openEnd && end === raw.length);
-    const value = m[0];
     tokens.push({
       start: target.start + start,
       end: target.start + end,
@@ -115,12 +114,12 @@ export function transformJs(
   const targets = findClassTargets(code, filename, options.config);
   if (!targets) return null;
 
-  const s = new MagicString(code);
+  const output = new MagicString(code);
   for (const target of targets) {
     if (target.kind === "key") {
       if (!classifier.test(target.name)) continue;
       const quoted = JSON.stringify(name(target.name));
-      s.overwrite(
+      output.overwrite(
         target.start,
         target.end,
         target.shorthand ? `${quoted}: ${target.name}` : quoted,
@@ -131,11 +130,11 @@ export function transformJs(
     const classes = tokens.filter((t) => t.tailwind);
     if (classes.length === 0) continue;
     if (!options.combine || classes.length === 1) {
-      for (const t of classes) s.overwrite(t.start, t.end, name(t.value));
+      for (const token of classes) output.overwrite(token.start, token.end, name(token.value));
       continue;
     }
     const [first] = classes;
-    s.overwrite(
+    output.overwrite(
       first!.start,
       first!.end,
       combinedName(
@@ -144,16 +143,16 @@ export function transformJs(
       ),
     );
     for (let i = 1; i < tokens.length; i++) {
-      const t = tokens[i]!;
-      if (t.tailwind && t !== first) s.remove(tokens[i - 1]!.end, t.end);
+      const token = tokens[i]!;
+      if (token.tailwind && token !== first) output.remove(tokens[i - 1]!.end, token.end);
     }
   }
 
-  if (!s.hasChanged()) return null;
+  if (!output.hasChanged()) return null;
   return {
-    code: s.toString(),
+    code: output.toString(),
     map: options.sourceMap
-      ? s.generateMap({ source: filename, includeContent: true, hires: "boundary" })
+      ? output.generateMap({ source: filename, includeContent: true, hires: "boundary" })
       : undefined,
   };
 }
@@ -170,8 +169,8 @@ export function collectClassSets(
       continue;
     }
     const classes = new Set<string>();
-    for (const t of tokenize(code, target, options.classifier)) {
-      if (t.tailwind) classes.add(t.value);
+    for (const token of tokenize(code, target, options.classifier)) {
+      if (token.tailwind) classes.add(token.value);
     }
     if (classes.size > 0) sets.push([...classes].toSorted());
   }
