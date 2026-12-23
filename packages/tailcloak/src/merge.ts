@@ -90,6 +90,25 @@ function findScopes(utilities: Utility[], merge: MergeFunction): number[] {
   });
 }
 
+// Classes that replace each other and differ only in a number or color, like `p-2` and `p-4` or
+// `bg-red-500` and `bg-sky-50`, conflict with the same classes. Testing one is enough.
+function findStandIns(classes: string[], merge: MergeFunction): Map<string, string> {
+  const byShape = new Map<string, string[]>();
+  const standIns = new Map<string, string>();
+  for (const cls of classes) {
+    const shape = cls.replace(/-[a-z]+-(?:50|\d00|950)\b|\d+/g, "0");
+    const candidates = byShape.get(shape) ?? [];
+    byShape.set(shape, candidates);
+    const standIn =
+      candidates.find(
+        (other) => merge(`${other} ${cls}`) === cls && merge(`${cls} ${other}`) === other,
+      ) ?? cls;
+    if (standIn === cls) candidates.push(cls);
+    standIns.set(cls, standIn);
+  }
+  return standIns;
+}
+
 // Splits classes into layers without conflicts, so one merge call can test a whole layer.
 function conflictFreeLayers(classes: string[], merge: MergeFunction): string[][] {
   const layers: string[][] = [];
@@ -142,9 +161,13 @@ function findConflicts(
   const prefix = sharedPrefix(utilities);
   const bases = utilities.map((u) => prefix + u.base);
   const scopes = findScopes(utilities, merge);
-  const { groups, removes } = findGroups([...new Set(bases)], merge);
+  const standIns = findStandIns([...new Set(bases)], merge);
+  const { groups, removes } = findGroups([...new Set(standIns.values())], merge);
   const slots = new Map(
-    known.map((cls, i): [string, Slot] => [cls, [scopes[i]!, groups.get(bases[i]!)!]]),
+    known.map((cls, i): [string, Slot] => [
+      cls,
+      [scopes[i]!, groups.get(standIns.get(bases[i]!)!)!],
+    ]),
   );
   return { slots: classes.map((cls) => slots.get(cls) ?? null), removes };
 }

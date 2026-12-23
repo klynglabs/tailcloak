@@ -29,6 +29,7 @@ const CLASSES = [
   "border-red-500 rounded-md rounded-t-lg touch-pan-x touch-pan-y touch-auto card",
   "hover:p-2 hover:focus:p-2 focus:hover:p-4 p-6! !p-8 hover:p-1! [color:red] [color:blue]",
   "data-[state=open]:p-2 data-[state=open]:px-4 group overflow-x-auto overflow-hidden",
+  "bg-sky-50 gap-2 gap-x-2 gap-x-4 [--col-1:red] [--col-2:red]",
 ].flatMap((line) => line.split(" "));
 
 describe("merging obfuscated names", () => {
@@ -67,6 +68,21 @@ describe("merging obfuscated names", () => {
     const { atomic } = obfuscated(merge, ["tw:p-2 tw:p-4 tw:hover:p-2 tw:text-sm tw:text-hero"]);
     expect(atomic("tw:p-2 tw:hover:p-2 tw:p-4")).toBe("tw:hover:p-2 tw:p-4");
     expect(atomic("tw:text-sm tw:text-hero")).toBe("tw:text-hero");
+  });
+
+  test("keeps the conflicts of custom groups that replace each other", () => {
+    const merge = extendTailwindMerge<"typography">({
+      extend: {
+        classGroups: { "font-size": ["text-14"], typography: ["text-heading-14"] },
+        conflictingClassGroups: {
+          "font-size": ["typography"],
+          typography: ["font-size", "tracking"],
+        },
+      },
+    });
+    const { atomic } = obfuscated(merge, ["text-14 text-heading-14 tracking-tight"]);
+    expect(atomic("tracking-tight text-14")).toBe("tracking-tight text-14");
+    expect(atomic("tracking-tight text-heading-14")).toBe("text-heading-14");
   });
 });
 
