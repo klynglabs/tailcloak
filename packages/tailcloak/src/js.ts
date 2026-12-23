@@ -193,7 +193,7 @@ export function findClassTargets(
   const seen = new Set<number>();
   const attributes = new Set(config.attributes);
   const clsxFunctions = new Set(config.functions);
-  const constants = new Map<string, Node>();
+  const constants = new Map<string, Node[]>();
   const pendingIdentifiers: { name: string; lookup: boolean }[] = [];
 
   const isClassAttribute = (attr: string) => attributes.has(attr) || attr.endsWith("ClassName");
@@ -400,7 +400,10 @@ export function findClassTargets(
 
   const visitor = new Visitor({
     VariableDeclarator(node: Node) {
-      if (node.id.type === "Identifier" && node.init) constants.set(node.id.name, node.init);
+      if (node.id.type !== "Identifier" || !node.init) return;
+      const inits = constants.get(node.id.name);
+      if (inits) inits.push(node.init);
+      else constants.set(node.id.name, [node.init]);
     },
     JSXAttribute(node: Node) {
       const attr = node.name.type === "JSXIdentifier" ? node.name.name : undefined;
@@ -429,8 +432,8 @@ export function findClassTargets(
     const key = `${lookup}:${id}`;
     if (resolved.has(key)) continue;
     resolved.add(key);
-    const init = constants.get(id);
-    if (init) (lookup ? visitLookupTable : visitClassExpression)(init);
+    const visit = lookup ? visitLookupTable : visitClassExpression;
+    for (const init of constants.get(id) ?? []) visit(init);
   }
 
   return targets;

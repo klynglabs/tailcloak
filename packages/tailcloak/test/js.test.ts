@@ -65,6 +65,13 @@ describe("transformJs", () => {
     );
   });
 
+  test("same-file constants that share a name", () => {
+    const out = run(`function A() { const base = "flex"; return <div className={base} />; }
+      function B() { const base = "p-4"; return <div className={base} />; }`);
+    expect(out).toContain(`const base = "${n("flex")}"`);
+    expect(out).toContain(`const base = "${n("p-4")}"`);
+  });
+
   test.each(["x.js", "x.mjs"])("JSX in %s", (file) => {
     expect(run(`<div className="flex" />`, file)).toBe(`<div className="${n("flex")}" />`);
   });
