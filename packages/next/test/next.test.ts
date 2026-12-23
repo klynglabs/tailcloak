@@ -102,14 +102,23 @@ describe("withTailcloak", () => {
   });
 });
 
-function next15Rules(css?: unknown) {
+describe("addTurbopackRules", () => {
+  const SOURCE_GLOB = "*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}";
   const loaders = { js: "js", css: "css", prefilter: /x/ };
-  return addTurbopackRules(css ? { "*.css": css } : {}, loaders, 15);
-}
 
-describe("addTurbopackRules on Next 15", () => {
-  test("skips node_modules", () => {
-    expect(next15Rules()["*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"]).toEqual({
+  test("skips node_modules and keeps the user's CSS rule on Next 16", () => {
+    const rules = addTurbopackRules({ "*.css": ["user"] }, loaders, 16);
+    expect(rules).toEqual({
+      [SOURCE_GLOB]: {
+        condition: { all: [{ not: "foreign" }, { content: /x/ }] },
+        loaders: ["js"],
+      },
+      "*.css": ["user", { condition: { content: /@import|@tailwind/ }, loaders: ["css"] }],
+    });
+  });
+
+  test("skips node_modules on Next 15", () => {
+    expect(addTurbopackRules({}, loaders, 15)[SOURCE_GLOB]).toEqual({
       foreign: false,
       default: { loaders: ["js"] },
     });
@@ -126,8 +135,8 @@ describe("addTurbopackRules on Next 15", () => {
       { browser: { loaders: ["user"] } },
       { browser: { loaders: ["user", "css"] }, default: { loaders: ["css"] } },
     ],
-  ])("adds the CSS loader to the user's rule %j", (rule, expected) => {
-    expect(next15Rules(rule)["*.css"]).toEqual(expected);
+  ])("adds the CSS loader to the user's rule %j on Next 15", (rule, expected) => {
+    expect(addTurbopackRules({ "*.css": rule }, loaders, 15)["*.css"]).toEqual(expected);
   });
 });
 
