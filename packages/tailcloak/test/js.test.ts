@@ -59,10 +59,43 @@ describe("transformJs", () => {
     );
   });
 
+  test("values joined to other text are only renamed when a space separates them", () => {
+    const glued = [
+      'const look = "flex"; <p className={`btn-${look}`} />',
+      'const look = "flex"; <p className={"btn-" + look} />',
+      '<p className={`btn-${on ? "flex" : "x"}`} />',
+      '<p className={"flex" + size} />',
+    ];
+    for (const code of glued) expect(run(code)).toBe(code);
+
+    const flex = n("flex");
+    const pad = n("p-4");
+    expect(run(`<p className={"flex " + (on ? "p-4" : "x")} />`)).toBe(
+      `<p className={"${flex} " + (on ? "${pad}" : "x")} />`,
+    );
+    expect(run('<p className={`flex${on ? " p-4" : ""}`} />')).toBe(
+      `<p className={\`${flex}\${on ? " ${pad}" : ""}\`} />`,
+    );
+    expect(run(`const a = "flex"; const b = " p-4"; <p className={a + b} />`)).toBe(
+      `const a = "${flex}"; const b = " ${pad}"; <p className={a + b} />`,
+    );
+  });
+
   test("same-file constants", () => {
     expect(run(`const base = "flex p-4"; <div className={base} />`)).toBe(
       `const base = "${n("flex")} ${n("p-4")}"; <div className={base} />`,
     );
+  });
+
+  test("same-file constants that share a name", () => {
+    const out = run(`function A() { const base = "flex"; return <div className={base} />; }
+      function B() { const base = "p-4"; return <div className={base} />; }`);
+    expect(out).toContain(`const base = "${n("flex")}"`);
+    expect(out).toContain(`const base = "${n("p-4")}"`);
+  });
+
+  test.each(["x.js", "x.mjs"])("JSX in %s", (file) => {
+    expect(run(`<div className="flex" />`, file)).toBe(`<div className="${n("flex")}" />`);
   });
 
   test("lookup maps read by key", () => {
@@ -73,6 +106,52 @@ describe("transformJs", () => {
     expect(out).toContain(`pad: "${n("p-4")}"`);
     expect(out).toContain(`["${n("flex")}"]`);
     expect(out).toContain("sm:");
+  });
+
+  test("lookup maps leave keys that aren't used as classes alone", () => {
+    const out = run(`const views = { [ALL]: { id: "grid", label: "hidden table", dots: ["flex"] } };
+      const view = views[id] ?? views.all;
+      <p className={view.dots[0]}>{view.label}</p>`);
+    expect(out).toContain(`{ id: "grid", label: "hidden table", dots: ["${n("flex")}"] }`);
+  });
+
+  test("constants that refer to themselves", () => {
+    const code = `let node = start; ${[..."abcdefghijklmnopqrstuvwxyz"]
+      .map((key) => `node = node.${key};`)
+      .join(" ")} <p className={node.name} />`;
+    expect(run(code)).toBe(code);
+  });
+
+  test("default values and reassigned variables", () => {
+    expect(run(`function A({ look = "flex" }) { return <p className={look} />; }`)).toContain(
+      `look = "${n("flex")}"`,
+    );
+    expect(run(`let look = "flex"; if (a) look = "p-4"; <p className={look} />`)).toContain(
+      `look = "${n("p-4")}"`,
+    );
+  });
+
+  test("className functions", () => {
+    expect(run(`<A className={({ on }) => (on ? "flex" : "p-4")} />`)).toBe(
+      `<A className={({ on }) => (on ? "${n("flex")}" : "${n("p-4")}")} />`,
+    );
+  });
+
+  test("arrays joined with a space", () => {
+    expect(run(`<p className={["flex", a && "p-4"].filter(Boolean).join(" ")} />`)).toBe(
+      `<p className={["${n("flex")}", a && "${n("p-4")}"].filter(Boolean).join(" ")} />`,
+    );
+    const code = `<p className={["flex", size].join("-")} />`;
+    expect(run(code)).toBe(code);
+  });
+
+  test("classNames slots, but not slot names", () => {
+    expect(run(`<A classNames={{ table: "flex" }} />`)).toBe(
+      `<A classNames={{ table: "${n("flex")}" }} />`,
+    );
+    expect(run(`const slots = () => ({ table: "flex" }); f({ classNames: slots })`)).toContain(
+      `{ table: "${n("flex")}" }`,
+    );
   });
 
   test("cva: base, variants and compoundVariants, but not variant keys", () => {
@@ -142,6 +221,10 @@ describe("transformJs with combine", () => {
     expect(runCombined(`<div className="p-4 custom flex" />`)).toBe(
       `<div className="${c(["flex", "p-4"])} custom" />`,
     );
+  });
+
+  test("keeps line continuations valid", () => {
+    expect(runCombined('cn("flex \\\n  p-4")')).toBe(`cn("${c(["flex", "p-4"])} \\\n  ")`);
   });
 
   test("order and duplicates do not change the name", () => {

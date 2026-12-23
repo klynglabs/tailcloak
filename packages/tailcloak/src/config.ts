@@ -131,7 +131,7 @@ export const CONFIG_FILES = [
   "tailcloak.config.cjs",
 ];
 
-export const DEFAULT_FUNCTIONS = [
+const DEFAULT_FUNCTIONS = [
   "cn",
   "clsx",
   "cx",
@@ -156,7 +156,7 @@ export function resolveConfig(config: TailcloakConfig = {}): ResolvedConfig {
     throw configError(`"length" must be an integer between 3 and 16, got ${length}.`);
   }
   const css = config.css === undefined ? null : [config.css].flat();
-  const root = config.root ?? process.cwd();
+  const root = resolve(config.root ?? process.cwd());
   const enabled = config.enabled ?? process.env.NODE_ENV === "production";
   if (enabled) checkSeed(config.seed);
   return {
@@ -176,7 +176,7 @@ export function resolveConfig(config: TailcloakConfig = {}): ResolvedConfig {
   };
 }
 
-export const MIN_SEED_LENGTH = 16;
+const MIN_SEED_LENGTH = 16;
 
 export function generateSeed(): string {
   return randomBytes(16).toString("hex");

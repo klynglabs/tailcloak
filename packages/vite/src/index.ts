@@ -2,6 +2,7 @@ import postcss from "postcss";
 import {
   checkTailwind,
   createMergeRuntime,
+  isTailwindStylesheet,
   loadConfig,
   MERGE_PACKAGES,
   type MergeRuntime,
@@ -15,14 +16,18 @@ import type { Logger, Plugin } from "vite";
 
 export { defineConfig, type TailcloakConfig } from "tailcloak";
 
-const SOURCE_RE = /\.[cm]?[jt]sx?$/;
+const SOURCE_RE = /\.[cm]?[jt]sx?(?:$|\?)/;
+const NODE_MODULES_RE = /\/node_modules\//;
 const CSS_RE = /\.css$/;
 const MODULE_CSS_RE = /\.module\.css$/;
+const ASSET_QUERY_RE = /[?&](?:raw|url)\b/;
 const UTILITIES_RE = /@layer\s+utilities\s*\{/;
 const MERGE_PREFIX = "\0tailcloak-merge:";
 const MERGE_RUNTIME = "\0tailcloak-merge-runtime";
 
-const cleanId = (id: string) => id.replace(/[?#].*$/, "");
+function cleanId(id: string): string {
+  return id.replace(/[?#].*$/, "");
+}
 
 export default function tailcloak(options: TailcloakConfig = {}): Plugin[] {
   let config!: Promise<ResolvedConfig>;
@@ -49,9 +54,10 @@ export default function tailcloak(options: TailcloakConfig = {}): Plugin[] {
         logged = true;
       },
       transform: {
-        filter: { id: { include: SOURCE_RE, exclude: /\/node_modules\// } },
+        filter: { id: { include: SOURCE_RE, exclude: NODE_MODULES_RE } },
         async handler(code, id) {
-          if (id.startsWith("\0")) return;
+          // Older Vite 6 and Rollup 4 versions ignore `filter`.
+          if (id.startsWith("\0") || !SOURCE_RE.test(id) || NODE_MODULES_RE.test(id)) return;
           const resolved = await config;
           if (!resolved.enabled) return;
           const file = cleanId(id);
@@ -100,7 +106,8 @@ export default function tailcloak(options: TailcloakConfig = {}): Plugin[] {
         filter: { id: { include: /\.css(?:$|\?)/, exclude: /\.module\.css(?:$|\?)/ } },
         async handler(code, id) {
           const file = cleanId(id);
-          if (!CSS_RE.test(file) || MODULE_CSS_RE.test(file) || !UTILITIES_RE.test(code)) return;
+          if (!CSS_RE.test(file) || MODULE_CSS_RE.test(file) || ASSET_QUERY_RE.test(id)) return;
+          if (!UTILITIES_RE.test(code) && !isTailwindStylesheet(file)) return;
           const resolved = await config;
           if (!resolved.enabled) return;
           const root = postcss.parse(code, { from: file });

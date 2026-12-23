@@ -20,8 +20,8 @@ function isUtilitiesLayer(node: AtRule): boolean {
 }
 
 function insideUtilitiesLayer(node: Container): boolean {
-  for (let p = node.parent; p; p = p.parent) {
-    if (p.type === "atrule" && isUtilitiesLayer(p as AtRule)) return true;
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.type === "atrule" && isUtilitiesLayer(parent as AtRule)) return true;
   }
   return false;
 }
@@ -52,9 +52,9 @@ export function transformCss(root: Root, options: CssTransformOptions): CssTrans
         return;
       }
       const is = selectorParser.pseudo({ value: ":is" });
-      for (const n of names) {
+      for (const value of names) {
         is.append(
-          selectorParser.selector({ value: "", nodes: [selectorParser.className({ value: n })] }),
+          selectorParser.selector({ value: "", nodes: [selectorParser.className({ value })] }),
         );
       }
       node.replaceWith(is);

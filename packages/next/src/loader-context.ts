@@ -7,5 +7,6 @@ export interface LoaderContext {
   addContextDependency?(dir: string): void;
 }
 
-export const toError = (error: unknown): Error =>
-  error instanceof Error ? error : new Error(String(error));
+export function toError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
+}

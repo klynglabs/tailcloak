@@ -41,6 +41,10 @@ describe("loadConfig", () => {
     ]);
   });
 
+  test("resolves a relative root", () => {
+    expect(resolveConfig({ root: "src" }).root).toBe(join(process.cwd(), "src"));
+  });
+
   test("mixes the app's package name into the seed", () => {
     const dir = tree({
       "apps/web/package.json": `{ "name": "web" }`,

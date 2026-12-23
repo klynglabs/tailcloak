@@ -20,9 +20,5 @@ export default defineConfig({
       files: ["**/src/*loader.ts"],
       rules: { "oxc/no-this-in-exported-function": "off" },
     },
-    {
-      files: ["**/test/**", "**/*.test.ts"],
-      rules: { "typescript/no-explicit-any": "off" },
-    },
   ],
 });

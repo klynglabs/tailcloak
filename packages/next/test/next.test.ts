@@ -1,9 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import tailwindcss from "@tailwindcss/postcss";
+import { loadBindings, transformSync } from "next/dist/build/swc";
+import postcss from "postcss";
+import { createMergeRuntime, resolveConfig } from "tailcloak";
+
+import cssLoader from "../src/css-loader.ts";
 import { withTailcloak } from "../src/index.ts";
+import { addTurbopackRules, nextMajor } from "../src/turbopack.ts";
 
 const SEED = "test-seed-0123456789";
 
@@ -42,10 +49,33 @@ describe("withTailcloak", () => {
     ]);
   });
 
+  test("inlines a merge runtime that survives Next 15 compiling it to ES5", async () => {
+    await loadBindings();
+    const { code } = (await createMergeRuntime(
+      resolveConfig({ root: FIXTURE, enabled: true, seed: SEED }),
+    ))!;
+    const es5 = transformSync(code, { jsc: { target: "es5" } }).code;
+    expect(es5).not.toMatch(/function _|@swc\/helpers/);
+  });
+
   test("returns the config untouched when disabled", async () => {
     const base = { reactStrictMode: true };
     const config = await withTailcloak(base, { root: FIXTURE, enabled: false })("x", context);
     expect(config).toBe(base);
+  });
+
+  test("needs no stylesheet or seed in `next start`", async () => {
+    const root = mkdtempSync(join(tmpdir(), "tailcloak-"));
+    const base = { reactStrictMode: true };
+    const config = withTailcloak(base, { root, enabled: true });
+    expect(await config("phase-production-server", context)).toBe(base);
+  });
+
+  test("reads the Next version the app uses", async () => {
+    const root = mkdtempSync(join(tmpdir(), "tailcloak-"));
+    mkdirSync(join(root, "node_modules/next"), { recursive: true });
+    writeFileSync(join(root, "node_modules/next/package.json"), `{ "version": "15.3.0" }`);
+    expect(nextMajor(root)).toBe(15);
   });
 
   test("calls the user's webpack function", async () => {
@@ -69,5 +99,69 @@ describe("withTailcloak", () => {
     await expect(config("phase-production-build", context)).rejects.toThrow(
       "No Tailwind stylesheet found",
     );
+  });
+});
+
+describe("addTurbopackRules", () => {
+  const SOURCE_GLOB = "*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}";
+  const loaders = { js: "js", css: "css", prefilter: /x/ };
+
+  test("skips node_modules and keeps the user's CSS rule on Next 16", () => {
+    const rules = addTurbopackRules({ "*.css": ["user"] }, loaders, 16);
+    expect(rules).toEqual({
+      [SOURCE_GLOB]: {
+        condition: { all: [{ not: "foreign" }, { content: /x/ }] },
+        loaders: ["js"],
+      },
+      "*.css": ["user", { condition: { content: /@import|@tailwind/ }, loaders: ["css"] }],
+    });
+  });
+
+  test("skips node_modules on Next 15", () => {
+    expect(addTurbopackRules({}, loaders, 15)[SOURCE_GLOB]).toEqual({
+      foreign: false,
+      default: { loaders: ["js"] },
+    });
+  });
+
+  test.each([
+    [undefined, { loaders: ["css"] }],
+    [["user"], { loaders: ["user", "css"] }],
+    [
+      { loaders: ["user"], as: "*.js" },
+      { loaders: ["user", "css"], as: "*.js" },
+    ],
+    [
+      { browser: { loaders: ["user"] } },
+      { browser: { loaders: ["user", "css"] }, default: { loaders: ["css"] } },
+    ],
+  ])("adds the CSS loader to the user's rule %j on Next 15", (rule, expected) => {
+    expect(addTurbopackRules({ "*.css": rule }, loaders, 15)["*.css"]).toEqual(expected);
+  });
+});
+
+describe("css-loader", () => {
+  const resourcePath = join(FIXTURE, "styles.css");
+  const source = readFileSync(resourcePath, "utf8");
+
+  function load(css: string) {
+    return new Promise<string>((resolve, reject) => {
+      const loaderContext = {
+        resourcePath,
+        getOptions: () => ({ root: FIXTURE, enabled: true, seed: SEED }),
+        async: () => (error: Error | null, code?: string) =>
+          error ? reject(error) : resolve(code!),
+        addDependency() {},
+      };
+      cssLoader.call(loaderContext, css);
+    });
+  }
+
+  test("obfuscates the CSS when PostCSS has already run", async () => {
+    const compiled = await postcss([tailwindcss({ base: FIXTURE })]).process(source, {
+      from: resourcePath,
+    });
+    expect(compiled.css).toMatch(/\.flex\s*\{/);
+    expect(await load(compiled.css)).toBe(await load(source));
   });
 });

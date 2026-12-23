@@ -9,7 +9,8 @@ import {
   type TailcloakConfig,
 } from "tailcloak";
 
-import { type MergePackages, writeMergePackages } from "./merge.ts";
+import { writeMergePackages } from "./merge.ts";
+import { addTurbopackRules, nextMajor, type TurbopackRules } from "./turbopack.ts";
 
 export { defineConfig, type TailcloakConfig } from "tailcloak";
 
@@ -22,11 +23,8 @@ type NextConfigInput = NextConfig | NextConfigFunction | Promise<NextConfig>;
 
 const JS_LOADER = "@tailcloak/next/loader";
 const CSS_LOADER = "@tailcloak/next/css-loader";
-const SOURCE_GLOB = "*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}";
 const SOURCE_RE = /\.[cm]?[jt]sx?$/;
-const CSS_GLOB = "*.css";
 const LOGGED = "TAILCLOAK_LOGGED";
-const CSS_PREFILTER = /@import|@tailwind/;
 const PRODUCTION_SERVER = "phase-production-server";
 
 type WebpackConfig = {
@@ -34,12 +32,6 @@ type WebpackConfig = {
   resolve?: { alias?: Record<string, unknown> };
 };
 type WebpackFn = (config: WebpackConfig, context: unknown) => WebpackConfig;
-type TurbopackRules = Record<string, unknown>;
-
-function addRule(rules: TurbopackRules, glob: string, rule: unknown) {
-  const existing = rules[glob];
-  rules[glob] = existing ? [existing, rule].flat() : rule;
-}
 
 export function withTailcloak(
   nextConfig: NextConfigInput = {},
@@ -48,11 +40,11 @@ export function withTailcloak(
   return async (phase, context) => {
     const base =
       typeof nextConfig === "function" ? await nextConfig(phase, context) : await nextConfig;
+    if (phase === PRODUCTION_SERVER) return base;
     const config = await loadConfig(options);
     if (!config.enabled) return base;
     const message = checkTailwind(config);
-    const { aliases, warning }: MergePackages =
-      phase === PRODUCTION_SERVER ? { aliases: {} } : await writeMergePackages(config);
+    const { aliases, warning } = await writeMergePackages(config);
     if (process.env[LOGGED] !== message) {
       process.env[LOGGED] = message;
       console.log(message);
@@ -63,15 +55,11 @@ export function withTailcloak(
     const jsLoader = { loader: JS_LOADER, options: loaderOptions };
     const cssLoader = { loader: CSS_LOADER, options: loaderOptions };
 
-    const rules = { ...base.turbopack?.rules } as TurbopackRules;
-    addRule(rules, SOURCE_GLOB, {
-      condition: { all: [{ not: "foreign" }, { content: createPrefilter(config) }] },
-      loaders: [jsLoader],
-    });
-    addRule(rules, CSS_GLOB, {
-      condition: { content: CSS_PREFILTER },
-      loaders: [cssLoader],
-    });
+    const rules = addTurbopackRules(
+      base.turbopack?.rules as TurbopackRules | undefined,
+      { js: jsLoader, css: cssLoader, prefilter: createPrefilter(config) },
+      nextMajor(config.root),
+    );
 
     const userWebpack = base.webpack as WebpackFn | undefined | null;
     return {

@@ -8,11 +8,9 @@ import tailcloak from "../src/index.ts";
 
 const SEED = "test-seed-0123456789";
 
-const root = join(import.meta.dir, "fixture");
-
-async function run(options: Parameters<typeof tailcloak>[0] = {}) {
+async function run(options: Parameters<typeof tailcloak>[0] = {}, fixture = "fixture") {
   const output = (await build({
-    root,
+    root: join(import.meta.dir, fixture),
     logLevel: "silent",
     configFile: false,
     build: { write: false, minify: false, modulePreload: false },
@@ -50,6 +48,18 @@ describe("@tailcloak/vite", () => {
       expect.stringContaining("display: grid"),
       expect.stringContaining("--spacing) * 2"),
     ]);
+  });
+
+  test("obfuscates modules imported with a query", async () => {
+    const { js } = await run();
+    expect(js).toMatch(/className: "tc_\w+"/);
+  });
+
+  test("obfuscates utilities imported without a layer, but not `?raw` CSS", async () => {
+    const { js, css } = await run({}, "unlayered");
+    expect(css).toContain(`.${js.match(/className: "(tc_\w+)"/)?.[1]}`);
+    expect(css).not.toMatch(/\.flex\s*\{/);
+    expect(js).toContain("tailwindcss/utilities.css");
   });
 
   test("does nothing when disabled", async () => {
