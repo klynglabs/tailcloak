@@ -255,6 +255,8 @@ export function createClassifier(
       if (result !== undefined) return result;
       result =
         CANDIDATE_HINT_RE.test(token) &&
+        // JS source and CSS escape a backslash differently, so the two would get different names.
+        !token.includes("\\") &&
         !isExcluded(token, exclude) &&
         (MARKER_RE.test(token) ||
           designSystems.some((system) => Boolean(system.candidatesToCss([token])[0])));

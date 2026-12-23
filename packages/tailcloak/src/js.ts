@@ -99,7 +99,7 @@ function tokenize(
       start: target.start + start,
       end: target.start + end,
       value,
-      tailwind: !partial && !value.includes("\\") && classifier.test(value),
+      tailwind: !partial && classifier.test(value),
     });
   }
   return tokens;

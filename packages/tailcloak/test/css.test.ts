@@ -57,6 +57,16 @@ describe("obfuscateCss", () => {
     expect(dependencies).toContain(file);
   });
 
+  test("classes with a backslash keep their name in both CSS and JS", async () => {
+    const config = resolveConfig({ root: FIXTURE, enabled: true, seed: SEED });
+    const css = String.raw`.before\:content-\[\'\\201C\'\]:before { content: "\201C" }`;
+    const root = postcss.parse(css);
+    await obfuscateCss(root, config);
+    expect(root.toString()).toBe(css);
+    const code = String.raw`<p className="before:content-['\201C']" />`;
+    expect((await obfuscateJs(code, join(FIXTURE, "x.tsx"), config)).result).toBeNull();
+  });
+
   test("files outside the project are never combined", async () => {
     const config = resolveConfig({ root: FIXTURE, enabled: true, seed: SEED });
     const n = createNamer(config);
