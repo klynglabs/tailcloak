@@ -9,7 +9,7 @@ import {
   type TailcloakConfig,
 } from "tailcloak";
 
-import { type MergePackages, writeMergePackages } from "./merge.ts";
+import { writeMergePackages } from "./merge.ts";
 import { addTurbopackRules, nextMajor, type TurbopackRules } from "./turbopack.ts";
 
 export { defineConfig, type TailcloakConfig } from "tailcloak";
@@ -40,11 +40,11 @@ export function withTailcloak(
   return async (phase, context) => {
     const base =
       typeof nextConfig === "function" ? await nextConfig(phase, context) : await nextConfig;
+    if (phase === PRODUCTION_SERVER) return base;
     const config = await loadConfig(options);
     if (!config.enabled) return base;
     const message = checkTailwind(config);
-    const { aliases, warning }: MergePackages =
-      phase === PRODUCTION_SERVER ? { aliases: {} } : await writeMergePackages(config);
+    const { aliases, warning } = await writeMergePackages(config);
     if (process.env[LOGGED] !== message) {
       process.env[LOGGED] = message;
       console.log(message);

@@ -9,7 +9,7 @@ import {
 
 const CACHE_DIR = "node_modules/.cache/tailcloak";
 
-export interface MergePackages {
+interface MergePackages {
   aliases: Record<string, string>;
   warning?: string;
 }

@@ -64,6 +64,13 @@ describe("withTailcloak", () => {
     expect(config).toBe(base);
   });
 
+  test("needs no stylesheet or seed in `next start`", async () => {
+    const root = mkdtempSync(join(tmpdir(), "tailcloak-"));
+    const base = { reactStrictMode: true };
+    const config = withTailcloak(base, { root, enabled: true });
+    expect(await config("phase-production-server", context)).toBe(base);
+  });
+
   test("calls the user's webpack function", async () => {
     let called = false;
     const config = await withTailcloak(
