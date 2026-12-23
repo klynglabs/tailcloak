@@ -144,7 +144,10 @@ export function transformJs(
     );
     for (let i = 1; i < tokens.length; i++) {
       const token = tokens[i]!;
-      if (token.tailwind && token !== first) output.remove(tokens[i - 1]!.end, token.end);
+      if (!token.tailwind || token === first) continue;
+      const previous = tokens[i - 1]!;
+      const continuesLine = previous.value.endsWith("\\");
+      output.remove(continuesLine ? token.start : previous.end, token.end);
     }
   }
 

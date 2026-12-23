@@ -148,6 +148,10 @@ describe("transformJs with combine", () => {
     );
   });
 
+  test("keeps line continuations valid", () => {
+    expect(runCombined('cn("flex \\\n  p-4")')).toBe(`cn("${c(["flex", "p-4"])} \\\n  ")`);
+  });
+
   test("order and duplicates do not change the name", () => {
     expect(c(["p-4", "flex", "flex"])).toBe(c(["flex", "p-4"]));
   });
