@@ -86,6 +86,20 @@ describe("transformJs", () => {
     expect(out).toContain("sm:");
   });
 
+  test("lookup maps leave keys that aren't used as classes alone", () => {
+    const out = run(`const views = { [ALL]: { id: "grid", label: "hidden table", dots: ["flex"] } };
+      const view = views[id] ?? views.all;
+      <p className={view.dots[0]}>{view.label}</p>`);
+    expect(out).toContain(`{ id: "grid", label: "hidden table", dots: ["${n("flex")}"] }`);
+  });
+
+  test("constants that refer to themselves", () => {
+    const code = `let node = start; ${[..."abcdefghijklmnopqrstuvwxyz"]
+      .map((key) => `node = node.${key};`)
+      .join(" ")} <p className={node.name} />`;
+    expect(run(code)).toBe(code);
+  });
+
   test("cva: base, variants and compoundVariants, but not variant keys", () => {
     const out = run(`cva("flex", {
       variants: { size: { sm: "text-sm", lg: ["p-4"] } },

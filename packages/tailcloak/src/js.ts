@@ -72,6 +72,11 @@ function calleeName(callee: Node): string | undefined {
   return undefined;
 }
 
+function memberKey(node: Node): string | undefined {
+  if (!node.computed) return node.property.name;
+  return typeof node.property.value === "string" ? node.property.value : undefined;
+}
+
 export type ClassTarget =
   | { kind: "range"; start: number; end: number; openStart: boolean; openEnd: boolean }
   | { kind: "key"; start: number; end: number; name: string; shorthand: boolean };
@@ -194,7 +199,7 @@ export function findClassTargets(
   const attributes = new Set(config.attributes);
   const clsxFunctions = new Set(config.functions);
   const constants = new Map<string, Node[]>();
-  const pendingIdentifiers: { name: string; lookup: boolean }[] = [];
+  const pendingIdentifiers: { name: string; lookup: boolean; key?: string }[] = [];
 
   const isClassAttribute = (attr: string) => attributes.has(attr) || attr.endsWith("ClassName");
 
@@ -276,30 +281,44 @@ export function findClassTargets(
       case "Identifier":
         pendingIdentifiers.push({ name: node.name, lookup: false });
         return;
-      case "MemberExpression": {
-        let base = unwrap(node);
-        while (base?.type === "MemberExpression") base = unwrap(base.object);
-        if (base?.type === "Identifier") pendingIdentifiers.push({ name: base.name, lookup: true });
+      case "MemberExpression":
+        visitLookupTable(node);
         return;
-      }
       case "JSXExpressionContainer":
         visitClassExpression(node.expression);
         return;
     }
   }
 
-  function visitLookupTable(input: Node | null | undefined) {
+  /** Visits the values under `key`, or every value when the key is only known at runtime. */
+  function visitLookupTable(input: Node | null | undefined, key?: string) {
     const node = unwrap(input);
-    if (node?.type === "ObjectExpression") {
-      for (const prop of node.properties as Node[]) {
-        if (prop.type === "Property") visitLookupTable(prop.value);
-      }
-    } else if (node?.type === "ArrayExpression") {
-      for (const el of node.elements as (Node | null)[]) visitLookupTable(el);
-    } else if (node?.type === "Identifier") {
-      pendingIdentifiers.push({ name: node.name, lookup: true });
-    } else {
-      visitClassExpression(node);
+    switch (node?.type) {
+      case "ObjectExpression":
+        for (const prop of node.properties as Node[]) {
+          if (prop.type !== "Property") continue;
+          visitLookupTable(prop.value, propertyKeyName(prop) === key ? undefined : key);
+        }
+        return;
+      case "ArrayExpression":
+        for (const el of node.elements as (Node | null)[]) visitLookupTable(el, key);
+        return;
+      case "ConditionalExpression":
+        visitLookupTable(node.consequent, key);
+        visitLookupTable(node.alternate, key);
+        return;
+      case "LogicalExpression":
+        if (node.operator !== "&&") visitLookupTable(node.left, key);
+        visitLookupTable(node.right, key);
+        return;
+      case "Identifier":
+        pendingIdentifiers.push({ name: node.name, lookup: true, key });
+        return;
+      case "MemberExpression":
+        visitLookupTable(node.object, key ?? memberKey(node));
+        return;
+      default:
+        if (key === undefined) visitClassExpression(node);
     }
   }
 
@@ -428,12 +447,14 @@ export function findClassTargets(
 
   const resolved = new Set<string>();
   while (pendingIdentifiers.length > 0) {
-    const { name: id, lookup } = pendingIdentifiers.pop()!;
-    const key = `${lookup}:${id}`;
-    if (resolved.has(key)) continue;
-    resolved.add(key);
-    const visit = lookup ? visitLookupTable : visitClassExpression;
-    for (const init of constants.get(id) ?? []) visit(init);
+    const identifier = pendingIdentifiers.pop()!;
+    const id = JSON.stringify(identifier);
+    if (resolved.has(id)) continue;
+    resolved.add(id);
+    for (const init of constants.get(identifier.name) ?? []) {
+      if (identifier.lookup) visitLookupTable(init, identifier.key);
+      else visitClassExpression(init);
+    }
   }
 
   return targets;
