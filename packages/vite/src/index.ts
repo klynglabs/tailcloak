@@ -71,7 +71,7 @@ export default function tailcloak(options: TailcloakConfig = {}): Plugin[] {
       },
       async resolveId(source, importer, resolveOptions) {
         if (source === MERGE_RUNTIME) return source;
-        if (!(source in MERGE_PACKAGES) || importer?.startsWith(MERGE_PREFIX)) return;
+        if (!Object.hasOwn(MERGE_PACKAGES, source) || importer?.startsWith(MERGE_PREFIX)) return;
         const resolved = await config;
         if (!resolved.enabled) return;
         runtime ??= createMergeRuntime(resolved);
@@ -81,6 +81,8 @@ export default function tailcloak(options: TailcloakConfig = {}): Plugin[] {
       },
       async load(id) {
         if (id === MERGE_RUNTIME) {
+          // Rollup's watch mode can load this from its cache without calling resolveId again.
+          runtime ??= createMergeRuntime(await config);
           const { code, dependencies, warning } = (await runtime)!;
           for (const dependency of dependencies) this.addWatchFile(dependency);
           if (warning) logger.warn(warning);
