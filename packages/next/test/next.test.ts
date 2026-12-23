@@ -88,8 +88,9 @@ describe("withTailcloak", () => {
   });
 });
 
-function next15Rules() {
-  return addTurbopackRules({}, { js: "js", css: "css", prefilter: /x/ }, 15);
+function next15Rules(css?: unknown) {
+  const loaders = { js: "js", css: "css", prefilter: /x/ };
+  return addTurbopackRules(css ? { "*.css": css } : {}, loaders, 15);
 }
 
 describe("addTurbopackRules on Next 15", () => {
@@ -98,6 +99,21 @@ describe("addTurbopackRules on Next 15", () => {
       foreign: false,
       default: { loaders: ["js"] },
     });
+  });
+
+  test.each([
+    [undefined, { loaders: ["css"] }],
+    [["user"], { loaders: ["user", "css"] }],
+    [
+      { loaders: ["user"], as: "*.js" },
+      { loaders: ["user", "css"], as: "*.js" },
+    ],
+    [
+      { browser: { loaders: ["user"] } },
+      { browser: { loaders: ["user", "css"] }, default: { loaders: ["css"] } },
+    ],
+  ])("adds the CSS loader to the user's rule %j", (rule, expected) => {
+    expect(next15Rules(rule)["*.css"]).toEqual(expected);
   });
 });
 
