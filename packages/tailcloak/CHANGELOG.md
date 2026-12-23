@@ -1,5 +1,23 @@
 # tailcloak
 
+## 0.6.0
+
+### Minor Changes
+
+- a6c23e9: Fix text and ids in lookup maps being renamed. With `className={status.color}`, only `color` is renamed, not a `label` like `"hidden"` next to it. If another key holds classes that you pass to a different prop, wrap that string in `cn()`.
+
+### Patch Changes
+
+- a6c23e9: Fix classes with a backslash, like `before:content-['\201C']`, losing their styles.
+- a6c23e9: Warn about a custom merge config from `cn/engine` too, when `merge` is not set.
+- a6c23e9: Fix values that are part of a longer name being renamed, like `const variant = "outline"` in `` `btn-${variant}` ``.
+- a6c23e9: Fix unstyled pages when JSX is written in `.js` or `.mjs` files.
+- a6c23e9: Fix invalid output for class strings split over lines with a backslash.
+- a6c23e9: Rename classes in default values, reassigned variables, `className` functions, arrays joined with `" "`, `classNames` objects and conditions added to a string, like `"flex " + (active ? "p-4" : "p-2")`. They were left unstyled.
+- a6c23e9: Fix Next 15 builds that use `next.config.ts` and `tailwind-merge` or `cn` failing with `_to_consumable_array is not defined`.
+- a6c23e9: Fix builds failing when `root` is a relative path.
+- a6c23e9: Fix classes staying unstyled when two constants in a file share a name.
+
 ## 0.5.0
 
 ### Minor Changes

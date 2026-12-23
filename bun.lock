@@ -65,11 +65,11 @@
     },
     "packages/next": {
       "name": "@tailcloak/next",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
-        "@tailcloak/postcss": "^0.4.0",
+        "@tailcloak/postcss": "^0.6.0",
         "postcss": "^8.5.30",
-        "tailcloak": "^0.4.0",
+        "tailcloak": "^0.6.0",
       },
       "devDependencies": {
         "@tailwindcss/postcss": "^4.3.3",
@@ -86,9 +86,9 @@
     },
     "packages/postcss": {
       "name": "@tailcloak/postcss",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
-        "tailcloak": "^0.4.0",
+        "tailcloak": "^0.6.0",
       },
       "devDependencies": {
         "@tailwindcss/postcss": "^4.3.3",
@@ -104,7 +104,7 @@
     },
     "packages/tailcloak": {
       "name": "tailcloak",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "bin": {
         "tailcloak": "./dist/cli.mjs",
       },
@@ -129,10 +129,10 @@
     },
     "packages/vite": {
       "name": "@tailcloak/vite",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
         "postcss": "^8.5.30",
-        "tailcloak": "^0.4.0",
+        "tailcloak": "^0.6.0",
       },
       "devDependencies": {
         "@tailwindcss/vite": "^4.3.3",
