@@ -45,6 +45,7 @@ Any `tailcloak.config.{ts,mts,cts,js,mjs,cjs}` works, and it works without `tail
 - `functions` (default `cn`, `clsx`, `cx`, `classnames`, `classNames`, `twMerge`, `twJoin`, `tw`): helpers whose arguments are classes. `cva` and `tv` are always supported.
 - `exclude` (default `[]`): strings or RegExps for classes that keep their names, e.g. classes toggled by third-party scripts.
 - `sources` (default `[]`): extra folders whose class strings are combined like your own. `@source` folders are already included.
+- `merge` (default: `twMerge` from `tailwind-merge` or `cn`): your merge function, if it has a custom config. See [Merging conflicts](#merging-conflicts).
 - `manifest` (default: none): path of a JSON file mapping every name back to its classes, for debugging. Keep it out of your public folder.
 - `root` (default: project root): where to look for the config, stylesheets and sources.
 
@@ -92,6 +93,32 @@ The build collects every class string in your sources and gives each one a singl
 
 `:is()` keeps single-class specificity and no rule moves, so the cascade is exactly Tailwind's. Strings joined at runtime, like `cn("px-4", variants[variant], className)`, get one name per string.
 
+## Merging conflicts
+
+[`tailwind-merge`](https://github.com/dcastil/tailwind-merge) and shadcn's [`cn`](https://github.com/shadcn-ui/cn) keep working with `@tailcloak/next` and `@tailcloak/vite`, with nothing to set up:
+
+```tsx
+cn("bg-blue-500 p-4", isError && "bg-red-500"); // bg-blue-500 is dropped
+```
+
+The build works out which of your classes conflict and bundles that with the merge function, as a table of obfuscated names and group numbers. The original class names are not in it. A combined name that loses a class is replaced by the names of the classes that are left.
+
+If you customize the merge config with `extendTailwindMerge` or `createCn`, pass the resulting function so your own class groups count too. The build warns when it's missing:
+
+```ts
+// tailcloak.config.ts
+import type { TailcloakConfig } from "tailcloak";
+
+import { twMerge } from "./src/lib/tw-merge";
+
+export default {
+  seed: "56a7f08edca7918eb4a618e92e183ded",
+  merge: twMerge,
+} satisfies TailcloakConfig;
+```
+
+If you wrap the merge function under another name, like `twm`, add that name to `functions` so its arguments are renamed.
+
 ## Monorepos
 
 Config files stack: files in parent folders up to the repository root are read too, and the closest one wins per option. `npx tailcloak init` always writes the seed to the root file, so most apps need no config of their own. Each app's `package.json` name is mixed into the hash, so apps sharing a seed still get different names.
@@ -118,7 +145,12 @@ Anything the build can't see statically is not renamed:
 - **Classes in other places**, like `querySelector`, `classList.add` or props not named `*className`. Add the helper to `functions`, or the classes to `exclude`.
 - **Prebuilt `node_modules` components.** If they use Tailwind classes, add those to `exclude`.
 - **Your own `.group` / `.peer` styles** get renamed with Tailwind's markers. Add them to `exclude`.
-- **`tailwind-merge` conflicts.** `twMerge("p-2", "p-4")` keeps both, and CSS order decides.
+
+Some [merge conflicts](#merging-conflicts) are still decided by CSS order:
+
+- **Conflicts inside one string**, like `twMerge("px-2 p-4")`, when `combine` is on.
+- **Conflicts with a class in `exclude`**, which keeps its own name.
+- **`tailwind-variants` 4**, which has its own merge engine.
 
 It hides class names, not styles: DevTools still shows computed styles.
 
@@ -139,6 +171,16 @@ const { result, dependencies } = await obfuscateCss(postcssRoot, config);
 ```
 
 `dependencies` lists the files the output depends on, for watch mode.
+
+To resolve merge conflicts, replace imports of each package in `MERGE_PACKAGES` with a wrapper:
+
+```ts
+import { createMergeRuntime, wrapMergePackage } from "tailcloak";
+
+const runtime = await createMergeRuntime(config); // null without tailwind-merge or cn
+// Serve runtime.code as a module, and this in place of "cn":
+wrapMergePackage("cn", pathToTheRealPackage, pathToTheRuntimeModule);
+```
 
 ## License
 

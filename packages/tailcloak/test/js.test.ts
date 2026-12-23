@@ -163,12 +163,12 @@ describe("transformJs with combine", () => {
     expect(runCombined(`cn({ flex: a })`)).toBe(`cn({ "${n("flex")}": a })`);
   });
 
-  test("collectClassSets lists the multi-class strings", () => {
+  test("collectClassSets lists the Tailwind classes of each string and object key", () => {
     const sets = collectClassSets(
-      `<div className="p-4 flex custom"><p className="flex" /></div>`,
+      `<div className="p-4 flex custom"><p className={cn("text-sm", { flex: a, custom: b })} /></div>`,
       "x.tsx",
       ctx,
     );
-    expect(sets).toEqual([["flex", "p-4"]]);
+    expect(sets).toEqual([["flex", "p-4"], ["text-sm"], ["flex"]]);
   });
 });

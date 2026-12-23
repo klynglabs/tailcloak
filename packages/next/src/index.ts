@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import type { NextConfig } from "next";
 import {
   checkTailwind,
@@ -6,6 +8,8 @@ import {
   serializeConfig,
   type TailcloakConfig,
 } from "tailcloak";
+
+import { type MergePackages, writeMergePackages } from "./merge.ts";
 
 export { defineConfig, type TailcloakConfig } from "tailcloak";
 
@@ -23,8 +27,12 @@ const SOURCE_RE = /\.[cm]?[jt]sx?$/;
 const CSS_GLOB = "*.css";
 const LOGGED = "TAILCLOAK_LOGGED";
 const CSS_PREFILTER = /@import|@tailwind/;
+const PRODUCTION_SERVER = "phase-production-server";
 
-type WebpackConfig = { module?: { rules?: unknown[] } };
+type WebpackConfig = {
+  module?: { rules?: unknown[] };
+  resolve?: { alias?: Record<string, unknown> };
+};
 type WebpackFn = (config: WebpackConfig, context: unknown) => WebpackConfig;
 type TurbopackRules = Record<string, unknown>;
 
@@ -43,9 +51,12 @@ export function withTailcloak(
     const config = await loadConfig(options);
     if (!config.enabled) return base;
     const message = checkTailwind(config);
+    const { aliases, warning }: MergePackages =
+      phase === PRODUCTION_SERVER ? { aliases: {} } : await writeMergePackages(config);
     if (process.env[LOGGED] !== message) {
       process.env[LOGGED] = message;
       console.log(message);
+      if (warning) console.warn(warning);
     }
 
     const loaderOptions = serializeConfig({ ...options, root: config.root });
@@ -65,8 +76,27 @@ export function withTailcloak(
     const userWebpack = base.webpack as WebpackFn | undefined | null;
     return {
       ...base,
-      turbopack: { ...base.turbopack, rules: rules as never },
+      // The pages router loads packages from node_modules on the server, which skips the aliases.
+      transpilePackages: [
+        ...(base.transpilePackages ?? []),
+        ...Object.keys(aliases).filter((specifier) => !specifier.includes("/")),
+      ],
+      turbopack: {
+        ...base.turbopack,
+        rules: rules as never,
+        resolveAlias: { ...aliases, ...base.turbopack?.resolveAlias },
+      },
       webpack(webpackConfig: WebpackConfig, ctx: unknown) {
+        webpackConfig.resolve ??= {};
+        webpackConfig.resolve.alias = {
+          ...Object.fromEntries(
+            Object.entries(aliases).map(([specifier, file]) => [
+              `${specifier}$`,
+              join(config.root, file),
+            ]),
+          ),
+          ...webpackConfig.resolve.alias,
+        };
         webpackConfig.module ??= {};
         webpackConfig.module.rules ??= [];
         webpackConfig.module.rules.push(

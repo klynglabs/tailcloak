@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { formatMessage } from "./log.ts";
 
 export type ClassMatcher = string | RegExp;
+export type MergeFunction = (classes: string) => string;
 
 export interface TailcloakConfig {
   /**
@@ -74,6 +75,13 @@ export interface TailcloakConfig {
    */
   sources?: string[];
   /**
+   * Your own merge function, when you use `extendTailwindMerge` or `createCn` with a custom
+   * config. It runs at build time on the original class names to find out which ones conflict.
+   *
+   * @default `twMerge` from the installed `tailwind-merge` or `cn`
+   */
+  merge?: MergeFunction;
+  /**
    * Writes a JSON map of every obfuscated name to the classes it stands for, relative to
    * `root`, e.g. `"tailcloak-manifest.json"`. Useful for debugging production markup.
    * Keep it out of your public output folder unless you want the mapping to be public.
@@ -99,6 +107,7 @@ export interface ResolvedConfig {
   functions: string[];
   exclude: ClassMatcher[];
   sources: string[];
+  merge: MergeFunction | null;
   manifest: string | null;
   root: string;
 }
@@ -161,6 +170,7 @@ export function resolveConfig(config: TailcloakConfig = {}): ResolvedConfig {
     functions: config.functions ?? DEFAULT_FUNCTIONS,
     exclude: config.exclude ?? [],
     sources: (config.sources ?? []).map((dir) => resolve(root, dir)),
+    merge: config.merge ?? null,
     manifest: config.manifest ? resolve(root, config.manifest) : null,
     root,
   };

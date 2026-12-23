@@ -15,7 +15,7 @@ async function run(options: Parameters<typeof tailcloak>[0] = {}) {
     root,
     logLevel: "silent",
     configFile: false,
-    build: { write: false, minify: false },
+    build: { write: false, minify: false, modulePreload: false },
     plugins: [tailwindcss(), tailcloak({ prefix: "tc_", seed: SEED, ...options })],
   })) as Rolldown.RolldownOutput;
   const files = output.output;
@@ -36,6 +36,20 @@ describe("@tailcloak/vite", () => {
     expect(single).toBeDefined();
     expect(css).toContain(`.${single}`);
     expect(css).not.toMatch(/\.flex\s*\{/);
+  });
+
+  test("resolves tailwind-merge and cn conflicts between obfuscated names", async () => {
+    const { js, css } = await run();
+    const body = { className: "", dataset: {} as Record<string, string> };
+    new Function("document", js)({ body });
+    const rule = (name: string) => css.match(new RegExp(`\\.${name}\\b[^{]*\\{([^}]*)\\}`))?.[1];
+    expect(body.dataset.twMerge).toMatch(/^tc_\w+$/);
+    expect(rule(body.dataset.twMerge!)).toContain("--text-lg");
+    const names = body.dataset.cn!.split(" ");
+    expect(names.map(rule)).toEqual([
+      expect.stringContaining("display: grid"),
+      expect.stringContaining("--spacing) * 2"),
+    ]);
   });
 
   test("does nothing when disabled", async () => {
