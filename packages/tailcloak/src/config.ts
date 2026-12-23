@@ -131,7 +131,7 @@ export const CONFIG_FILES = [
   "tailcloak.config.cjs",
 ];
 
-export const DEFAULT_FUNCTIONS = [
+const DEFAULT_FUNCTIONS = [
   "cn",
   "clsx",
   "cx",
@@ -176,7 +176,7 @@ export function resolveConfig(config: TailcloakConfig = {}): ResolvedConfig {
   };
 }
 
-export const MIN_SEED_LENGTH = 16;
+const MIN_SEED_LENGTH = 16;
 
 export function generateSeed(): string {
   return randomBytes(16).toString("hex");

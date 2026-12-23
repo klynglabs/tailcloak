@@ -6,7 +6,7 @@ import { combinedName, type Namer } from "./hash.ts";
 import { collectClassSets, createPrefilter } from "./js.ts";
 import type { Classifier } from "./tailwind.ts";
 
-export const IGNORED_DIRS = new Set(["node_modules", "dist", "build", "out", "coverage", "public"]);
+const IGNORED_DIRS = new Set(["node_modules", "dist", "build", "out", "coverage", "public"]);
 const SOURCE_RE = /\.[cm]?[jt]sx?$/;
 const DECLARATION_RE = /\.d\.[cm]?ts$/;
 export const MAX_DEPTH = 32;
