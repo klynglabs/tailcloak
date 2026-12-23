@@ -122,6 +122,38 @@ describe("transformJs", () => {
     expect(run(code)).toBe(code);
   });
 
+  test("default values and reassigned variables", () => {
+    expect(run(`function A({ look = "flex" }) { return <p className={look} />; }`)).toContain(
+      `look = "${n("flex")}"`,
+    );
+    expect(run(`let look = "flex"; if (a) look = "p-4"; <p className={look} />`)).toContain(
+      `look = "${n("p-4")}"`,
+    );
+  });
+
+  test("className functions", () => {
+    expect(run(`<A className={({ on }) => (on ? "flex" : "p-4")} />`)).toBe(
+      `<A className={({ on }) => (on ? "${n("flex")}" : "${n("p-4")}")} />`,
+    );
+  });
+
+  test("arrays joined with a space", () => {
+    expect(run(`<p className={["flex", a && "p-4"].filter(Boolean).join(" ")} />`)).toBe(
+      `<p className={["${n("flex")}", a && "${n("p-4")}"].filter(Boolean).join(" ")} />`,
+    );
+    const code = `<p className={["flex", size].join("-")} />`;
+    expect(run(code)).toBe(code);
+  });
+
+  test("classNames slots, but not slot names", () => {
+    expect(run(`<A classNames={{ table: "flex" }} />`)).toBe(
+      `<A classNames={{ table: "${n("flex")}" }} />`,
+    );
+    expect(run(`const slots = () => ({ table: "flex" }); f({ classNames: slots })`)).toContain(
+      `{ table: "${n("flex")}" }`,
+    );
+  });
+
   test("cva: base, variants and compoundVariants, but not variant keys", () => {
     const out = run(`cva("flex", {
       variants: { size: { sm: "text-sm", lg: ["p-4"] } },

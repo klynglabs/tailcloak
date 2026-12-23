@@ -35,6 +35,7 @@ const WRAPPERS = new Set([
   "TSNonNullExpression",
   "TSTypeAssertion",
   "ChainExpression",
+  "JSXExpressionContainer",
 ]);
 const WS_RE = /\s/;
 
@@ -75,6 +76,12 @@ function calleeName(callee: Node): string | undefined {
 function memberKey(node: Node): string | undefined {
   if (!node.computed) return node.property.name;
   return typeof node.property.value === "string" ? node.property.value : undefined;
+}
+
+function returnsReceiverClasses(call: Node): boolean {
+  const method = calleeName(call.callee);
+  if (method === "join") return call.arguments[0]?.value === " ";
+  return method === "filter" || method === "trim";
 }
 
 /** Whether a string touches other text at one end, or null if that's unknown. */
@@ -231,7 +238,12 @@ export function findClassTargets(
     | { name: string; lookup: false; openStart: boolean; openEnd: boolean }
   )[] = [];
 
-  const isClassAttribute = (attr: string) => attributes.has(attr) || attr.endsWith("ClassName");
+  const addConstant = (target: Node, init: Node | null | undefined) => {
+    if (target.type !== "Identifier" || !init) return;
+    const inits = constants.get(target.name);
+    if (inits) inits.push(init);
+    else constants.set(target.name, [init]);
+  };
 
   const addRange = (start: number, end: number, openStart: Open, openEnd: Open) => {
     targets.push({
@@ -318,8 +330,12 @@ export function findClassTargets(
           else visitObjectKey(prop);
         }
         return;
+      case "ArrowFunctionExpression":
+        visitClassExpression(node.body);
+        return;
       case "CallExpression":
         visitCall(node);
+        if (returnsReceiverClasses(node)) visitClassExpression(unwrap(node.callee)?.object);
         return;
       case "Identifier":
         pendingIdentifiers.push({
@@ -331,9 +347,6 @@ export function findClassTargets(
         return;
       case "MemberExpression":
         visitLookupTable(node);
-        return;
-      case "JSXExpressionContainer":
-        visitClassExpression(node.expression);
         return;
     }
   }
@@ -365,8 +378,18 @@ export function findClassTargets(
       case "MemberExpression":
         visitLookupTable(node.object, key ?? memberKey(node));
         return;
+      case "ArrowFunctionExpression":
+        visitLookupTable(node.body, key);
+        return;
       default:
         if (key === undefined) visitClassExpression(node);
+    }
+  }
+
+  function visitClassAttribute(name: string | undefined, value: Node | null | undefined) {
+    if (name === "classNames") visitLookupTable(value);
+    else if (name && (attributes.has(name) || name.endsWith("ClassName"))) {
+      visitClassExpression(value);
     }
   }
 
@@ -467,20 +490,20 @@ export function findClassTargets(
 
   const visitor = new Visitor({
     VariableDeclarator(node: Node) {
-      if (node.id.type !== "Identifier" || !node.init) return;
-      const inits = constants.get(node.id.name);
-      if (inits) inits.push(node.init);
-      else constants.set(node.id.name, [node.init]);
+      addConstant(node.id, node.init);
+    },
+    AssignmentExpression(node: Node) {
+      addConstant(node.left, node.right);
+    },
+    AssignmentPattern(node: Node) {
+      addConstant(node.left, node.right);
     },
     JSXAttribute(node: Node) {
-      const attr = node.name.type === "JSXIdentifier" ? node.name.name : undefined;
-      if (!attr || !isClassAttribute(attr) || !node.value) return;
-      visitClassExpression(node.value);
+      if (node.name.type === "JSXIdentifier") visitClassAttribute(node.name.name, node.value);
     },
     Property(node: Node) {
-      const key = propertyKeyName(node);
-      if (key && isClassAttribute(key) && !node.method && node.kind === "init") {
-        visitClassExpression(node.value);
+      if (!node.method && node.kind === "init") {
+        visitClassAttribute(propertyKeyName(node), node.value);
       }
     },
     CallExpression(node: Node) {
