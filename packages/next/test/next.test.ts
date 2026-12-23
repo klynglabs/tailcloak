@@ -10,6 +10,7 @@ import { createMergeRuntime, resolveConfig } from "tailcloak";
 
 import cssLoader from "../src/css-loader.ts";
 import { withTailcloak } from "../src/index.ts";
+import { addTurbopackRules } from "../src/turbopack.ts";
 
 const SEED = "test-seed-0123456789";
 
@@ -84,6 +85,19 @@ describe("withTailcloak", () => {
     await expect(config("phase-production-build", context)).rejects.toThrow(
       "No Tailwind stylesheet found",
     );
+  });
+});
+
+function next15Rules() {
+  return addTurbopackRules({}, { js: "js", css: "css", prefilter: /x/ }, 15);
+}
+
+describe("addTurbopackRules on Next 15", () => {
+  test("skips node_modules", () => {
+    expect(next15Rules()["*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"]).toEqual({
+      foreign: false,
+      default: { loaders: ["js"] },
+    });
   });
 });
 

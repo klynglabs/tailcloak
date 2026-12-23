@@ -10,7 +10,7 @@ import {
 } from "tailcloak";
 
 import { type MergePackages, writeMergePackages } from "./merge.ts";
-import { addTurbopackRules, type TurbopackRules } from "./turbopack.ts";
+import { addTurbopackRules, nextMajor, type TurbopackRules } from "./turbopack.ts";
 
 export { defineConfig, type TailcloakConfig } from "tailcloak";
 
@@ -55,11 +55,11 @@ export function withTailcloak(
     const jsLoader = { loader: JS_LOADER, options: loaderOptions };
     const cssLoader = { loader: CSS_LOADER, options: loaderOptions };
 
-    const rules = addTurbopackRules(base.turbopack?.rules as TurbopackRules | undefined, {
-      js: jsLoader,
-      css: cssLoader,
-      prefilter: createPrefilter(config),
-    });
+    const rules = addTurbopackRules(
+      base.turbopack?.rules as TurbopackRules | undefined,
+      { js: jsLoader, css: cssLoader, prefilter: createPrefilter(config) },
+      nextMajor(),
+    );
 
     const userWebpack = base.webpack as WebpackFn | undefined | null;
     return {
