@@ -84,8 +84,7 @@ function returnsReceiverClasses(call: Node): boolean {
   return method === "filter" || method === "trim";
 }
 
-/** Whether a string touches other text at one end, or null if that's unknown. */
-type Open = boolean | null;
+type Open = boolean | "unknown";
 
 function touchesEdge(text: string, edge: 0 | -1): boolean {
   return text !== "" && !WS_RE.test(text.at(edge)!);
@@ -95,19 +94,19 @@ function touches(input: Node, edge: 0 | -1): Open {
   const node = unwrap(input);
   switch (node?.type) {
     case "Literal":
-      return typeof node.value === "string" ? touchesEdge(node.value, edge) : null;
+      return typeof node.value === "string" ? touchesEdge(node.value, edge) : "unknown";
     case "TemplateLiteral": {
       const text: string = node.quasis.at(edge).value.raw;
-      return text === "" ? null : touchesEdge(text, edge);
+      return text === "" ? "unknown" : touchesEdge(text, edge);
     }
     case "BinaryExpression":
       return touches(edge === 0 ? node.left : node.right, edge);
     case "ConditionalExpression": {
       const consequent = touches(node.consequent, edge);
-      return consequent === touches(node.alternate, edge) ? consequent : null;
+      return consequent === touches(node.alternate, edge) ? consequent : "unknown";
     }
     default:
-      return null;
+      return "unknown";
   }
 }
 
@@ -351,7 +350,6 @@ export function findClassTargets(
     }
   }
 
-  /** Visits the values under `key`, or every value when the key is only known at runtime. */
   function visitLookupTable(input: Node | null | undefined, key?: string) {
     const node = unwrap(input);
     switch (node?.type) {
