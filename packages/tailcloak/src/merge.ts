@@ -68,13 +68,11 @@ function parseUtility(token: string): Utility {
   return { variants: token.slice(0, start), base, important: base === utility ? "" : "!" };
 }
 
-// With Tailwind's `prefix(tw)`, merge functions only know classes that start with `tw:`.
 function sharedPrefix(utilities: Utility[]): string {
   const prefix = /^[a-z]+:/.exec(utilities[0]?.variants ?? "")?.[0] ?? "";
   return utilities.every((u) => u.variants.startsWith(prefix)) ? prefix : "";
 }
 
-// Equivalent variants, like `hover:focus:` and `focus:hover:`, get the same number.
 function findScopes(utilities: Utility[], merge: MergeFunction): number[] {
   const ids = new Map<string, number>();
   const probes: string[] = [];
@@ -90,8 +88,7 @@ function findScopes(utilities: Utility[], merge: MergeFunction): number[] {
   });
 }
 
-// Classes that replace each other and differ only in a number or color, like `p-2` and `p-4` or
-// `bg-red-500` and `bg-sky-50`, conflict with the same classes. Testing one is enough.
+// Testing every pair is slow, so `p-2` also stands in for `p-4`, and `bg-red-500` for `bg-sky-50`.
 function findStandIns(classes: string[], merge: MergeFunction): Map<string, string> {
   const byShape = new Map<string, string[]>();
   const standIns = new Map<string, string>();
@@ -109,7 +106,6 @@ function findStandIns(classes: string[], merge: MergeFunction): Map<string, stri
   return standIns;
 }
 
-// Splits classes into layers without conflicts, so one merge call can test a whole layer.
 function conflictFreeLayers(classes: string[], merge: MergeFunction): string[][] {
   const layers: string[][] = [];
   let rest = classes;
@@ -121,7 +117,6 @@ function conflictFreeLayers(classes: string[], merge: MergeFunction): string[][]
   return layers;
 }
 
-// Classes that remove, and are removed by, exactly the same classes share a group.
 function findGroups(
   classes: string[],
   merge: MergeFunction,

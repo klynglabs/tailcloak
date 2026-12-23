@@ -26,7 +26,6 @@ const leaked = ["flex", "p-8", "text-2xl", "bg-zinc-900"].filter((c) =>
 const manifest = JSON.parse(readFileSync(join(dir, "tailcloak-manifest.json"), "utf8"));
 const unmapped = [...classes].filter((c) => c.startsWith(PREFIX) && !(c in manifest));
 
-// The ghost button's `px-2` replaces the base `px-3`.
 const ghost = html.match(/class="([^"]*)"[^>]*>Ghost</)?.[1] ?? "";
 const padding = ghost.split(" ").flatMap((c) => manifest[c]?.match(/\bpx-\d\b/g) ?? []);
 
