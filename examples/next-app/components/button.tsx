@@ -1,13 +1,10 @@
+import { cn } from "cn";
 import type { ButtonHTMLAttributes } from "react";
 
 const variants = {
   primary: "bg-zinc-900 text-white hover:bg-zinc-700",
   ghost: "text-zinc-900 hover:bg-zinc-100",
 };
-
-function cn(...parts: (string | false | undefined)[]) {
-  return parts.filter(Boolean).join(" ");
-}
 
 export function Button({
   variant = "primary",

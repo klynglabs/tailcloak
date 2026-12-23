@@ -65,15 +65,21 @@ interface FileEntry {
   mtime: number;
   size: number;
   sets: string[][];
+  customMerge: boolean;
 }
+
+interface Sources {
+  sets: string[][];
+  files: string[];
+  customMerge: string[];
+}
+
+const CUSTOM_MERGE_RE =
+  /\b(?:extendTailwindMerge|createTailwindMerge|createTwMerge)\b|["']cn\/config["']/;
 
 const fileCache = new Map<string, FileEntry>();
 
-export function collectCombinations(
-  config: ResolvedConfig,
-  classifier: Classifier,
-  name: Namer,
-): Combinations {
+export function collectSources(config: ResolvedConfig, classifier: Classifier): Sources {
   const prefilter = createPrefilter(config);
   const cacheKey = JSON.stringify([
     classifier.entries,
@@ -83,6 +89,7 @@ export function collectCombinations(
   ]);
   const files = findProjectSources(config);
   const sets = new Map<string, string[]>();
+  const customMerge: string[] = [];
 
   for (const file of files) {
     const stat = statSync(file, { throwIfNoEntry: false });
@@ -94,15 +101,31 @@ export function collectCombinations(
       const found = prefilter.test(code)
         ? collectClassSets(code, file, { classifier, config })
         : [];
-      entry = { mtime: stat.mtimeMs, size: stat.size, sets: found };
+      entry = {
+        mtime: stat.mtimeMs,
+        size: stat.size,
+        sets: found,
+        customMerge: CUSTOM_MERGE_RE.test(code),
+      };
       fileCache.set(key, entry);
     }
     for (const set of entry.sets) sets.set(set.join(" "), set);
+    if (entry.customMerge) customMerge.push(file);
   }
+  return { sets: [...sets.values()], files, customMerge };
+}
 
+export function collectCombinations(
+  config: ResolvedConfig,
+  classifier: Classifier,
+  name: Namer,
+): Combinations {
+  const { sets, files } = collectSources(config, classifier);
   const byClass = new Map<string, string[]>();
   const owners = new Map<string, string>();
-  for (const [key, set] of sets) {
+  for (const set of sets) {
+    if (set.length === 1) continue;
+    const key = set.join(" ");
     const combined = combinedName(name, set);
     const owner = owners.get(combined);
     if (owner !== undefined && owner !== key) throw collision(owner, key, combined);

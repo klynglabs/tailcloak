@@ -14,7 +14,7 @@ export default function Home() {
       </div>
       <div className="flex gap-2">
         <Button>Primary</Button>
-        <Button variant="ghost" className="ring-1 ring-zinc-200">
+        <Button variant="ghost" className="px-2 ring-1 ring-zinc-200">
           Ghost
         </Button>
       </div>

@@ -27,7 +27,15 @@ describe("withTailcloak", () => {
     const options = rules["*.css"].loaders[0].options;
     expect(JSON.parse(JSON.stringify(options))).toEqual(options);
 
+    const aliases = config.turbopack!.resolveAlias as Record<string, string>;
+    expect(Object.keys(aliases)).toEqual(["tailwind-merge", "cn", "cn/config", "cn/engine"]);
+    const wrapped = await import(join(FIXTURE, aliases["tailwind-merge"]!));
+    expect(wrapped.twMerge("p-2 p-4")).toBe("p-4");
+
+    expect(config.transpilePackages).toEqual(["tailwind-merge", "cn"]);
+
     const webpack = config.webpack!({ module: { rules: [] } }, {} as never) as any;
+    expect(webpack.resolve.alias["cn$"]).toBe(join(FIXTURE, aliases.cn!));
     expect(webpack.module.rules.map((r: any) => r.use[0].loader)).toEqual([
       "@tailcloak/next/loader",
       "@tailcloak/next/css-loader",

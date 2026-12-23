@@ -26,6 +26,9 @@ const leaked = ["flex", "p-8", "text-2xl", "bg-zinc-900"].filter((c) =>
 const manifest = JSON.parse(readFileSync(join(dir, "tailcloak-manifest.json"), "utf8"));
 const unmapped = [...classes].filter((c) => c.startsWith(PREFIX) && !(c in manifest));
 
+const ghost = html.match(/class="([^"]*)"[^>]*>Ghost</)?.[1] ?? "";
+const padding = ghost.split(" ").flatMap((c) => manifest[c]?.match(/\bpx-\d\b/g) ?? []);
+
 const perElement = [...html.matchAll(/<(\w+)[^>]*\sclass="([^"]*)"/g)].map(
   (m) => `${m[1]}:${m[2].split(/\s+/).filter(Boolean).length}`,
 );
@@ -35,6 +38,7 @@ console.log(`HTML classes: ${classes.size}, unobfuscated: ${JSON.stringify(plain
 console.log(`missing from CSS: ${JSON.stringify(missing)}`);
 console.log(`original utilities still in CSS: ${JSON.stringify(leaked)}`);
 console.log(`missing from manifest: ${JSON.stringify(unmapped)}`);
+console.log(`padding of the ghost button: ${JSON.stringify(padding)}`);
 const failed = plain.length || missing.length || leaked.length || unmapped.length;
-if (failed || classes.size === 0) process.exit(1);
+if (failed || padding.join() !== "px-2" || classes.size === 0) process.exit(1);
 console.log("OK");

@@ -5,6 +5,7 @@ export {
   resolveConfig,
   serializeConfig,
   type ClassMatcher,
+  type MergeFunction,
   type ResolvedConfig,
   type TailcloakConfig,
 } from "./config.ts";
@@ -19,7 +20,13 @@ export {
   type JsTransformOptions,
   type JsTransformResult,
 } from "./js.ts";
-export { obfuscateCss, obfuscateJs, type ObfuscateResult } from "./obfuscate.ts";
+export {
+  createMergeRuntime,
+  MERGE_PACKAGES,
+  wrapMergePackage,
+  type MergeRuntime,
+} from "./merge.ts";
+export { obfuscateCss, obfuscateJs, writeIfChanged, type ObfuscateResult } from "./obfuscate.ts";
 export {
   collectCombinations,
   findProjectSources,

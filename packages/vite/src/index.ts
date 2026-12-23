@@ -1,11 +1,15 @@
 import postcss from "postcss";
 import {
   checkTailwind,
+  createMergeRuntime,
   loadConfig,
+  MERGE_PACKAGES,
+  type MergeRuntime,
   obfuscateCss,
   obfuscateJs,
   type ResolvedConfig,
   type TailcloakConfig,
+  wrapMergePackage,
 } from "tailcloak";
 import type { Logger, Plugin } from "vite";
 
@@ -15,6 +19,8 @@ const SOURCE_RE = /\.[cm]?[jt]sx?$/;
 const CSS_RE = /\.css$/;
 const MODULE_CSS_RE = /\.module\.css$/;
 const UTILITIES_RE = /@layer\s+utilities\s*\{/;
+const MERGE_PREFIX = "\0tailcloak-merge:";
+const MERGE_RUNTIME = "\0tailcloak-merge-runtime";
 
 const cleanId = (id: string) => id.replace(/[?#].*$/, "");
 
@@ -22,6 +28,7 @@ export default function tailcloak(options: TailcloakConfig = {}): Plugin[] {
   let config!: Promise<ResolvedConfig>;
   let logger!: Logger;
   let logged = false;
+  let runtime: Promise<MergeRuntime | null> | undefined;
 
   return [
     {
@@ -54,6 +61,37 @@ export default function tailcloak(options: TailcloakConfig = {}): Plugin[] {
           for (const dependency of dependencies) this.addWatchFile(dependency);
           return result;
         },
+      },
+    },
+    {
+      name: "tailcloak:merge",
+      enforce: "pre",
+      buildStart() {
+        runtime = undefined;
+      },
+      async resolveId(source, importer, resolveOptions) {
+        if (source === MERGE_RUNTIME) return source;
+        if (!Object.hasOwn(MERGE_PACKAGES, source) || importer?.startsWith(MERGE_PREFIX)) return;
+        const resolved = await config;
+        if (!resolved.enabled) return;
+        runtime ??= createMergeRuntime(resolved);
+        if (!(await runtime)) return;
+        const target = await this.resolve(source, importer, { ...resolveOptions, skipSelf: true });
+        return target && `${MERGE_PREFIX}${source}?${target.id}`;
+      },
+      async load(id) {
+        if (id === MERGE_RUNTIME) {
+          // Rollup's watch mode can load this from its cache without calling resolveId again.
+          runtime ??= createMergeRuntime(await config);
+          const { code, dependencies, warning } = (await runtime)!;
+          for (const dependency of dependencies) this.addWatchFile(dependency);
+          if (warning) logger.warn(warning);
+          return code;
+        }
+        if (!id.startsWith(MERGE_PREFIX)) return;
+        const query = id.indexOf("?");
+        const specifier = id.slice(MERGE_PREFIX.length, query);
+        return wrapMergePackage(specifier, id.slice(query + 1), MERGE_RUNTIME);
       },
     },
     {

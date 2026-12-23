@@ -165,12 +165,15 @@ export function collectClassSets(
 ): string[][] {
   const sets: string[][] = [];
   for (const target of findClassTargets(code, filename, options.config) ?? []) {
-    if (target.kind !== "range") continue;
+    if (target.kind === "key") {
+      if (options.classifier.test(target.name)) sets.push([target.name]);
+      continue;
+    }
     const classes = new Set<string>();
     for (const t of tokenize(code, target, options.classifier)) {
       if (t.tailwind) classes.add(t.value);
     }
-    if (classes.size > 1) sets.push([...classes].toSorted());
+    if (classes.size > 0) sets.push([...classes].toSorted());
   }
   return sets;
 }

@@ -17,7 +17,7 @@ interface Helpers {
 
 const helpers = new Map<string, Helpers>();
 
-function getHelpers(config: ResolvedConfig): Helpers {
+export function getHelpers(config: ResolvedConfig): Helpers {
   const key = JSON.stringify([
     config.prefix,
     config.length,
@@ -33,7 +33,10 @@ function getHelpers(config: ResolvedConfig): Helpers {
   return entry;
 }
 
-function withStylesheetSources(config: ResolvedConfig, classifier: Classifier): ResolvedConfig {
+export function withStylesheetSources(
+  config: ResolvedConfig,
+  classifier: Classifier,
+): ResolvedConfig {
   if (classifier.sources.length === 0) return config;
   return { ...config, sources: [...new Set([...config.sources, ...classifier.sources])] };
 }
@@ -92,12 +95,15 @@ function writeManifest(file: string, entries: Map<string, string>) {
   if (!all) manifests.set(file, (all = new Map()));
   for (const [key, value] of entries) all.set(key, value);
   const sorted = [...all].toSorted(([a], [b]) => (a < b ? -1 : 1));
-  const json = `${JSON.stringify(Object.fromEntries(sorted), null, 2)}\n`;
+  writeIfChanged(file, `${JSON.stringify(Object.fromEntries(sorted), null, 2)}\n`);
+}
+
+export function writeIfChanged(file: string, content: string) {
   let current: string | undefined;
   try {
     current = readFileSync(file, "utf8");
   } catch {}
-  if (current === json) return;
+  if (current === content) return;
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, json);
+  writeFileSync(file, content);
 }
