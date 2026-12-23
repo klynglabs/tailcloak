@@ -2,6 +2,7 @@ import postcss from "postcss";
 import {
   checkTailwind,
   createMergeRuntime,
+  isTailwindStylesheet,
   loadConfig,
   MERGE_PACKAGES,
   type MergeRuntime,
@@ -19,6 +20,7 @@ const SOURCE_RE = /\.[cm]?[jt]sx?(?:$|\?)/;
 const NODE_MODULES_RE = /\/node_modules\//;
 const CSS_RE = /\.css$/;
 const MODULE_CSS_RE = /\.module\.css$/;
+const ASSET_QUERY_RE = /[?&](?:raw|url)\b/;
 const UTILITIES_RE = /@layer\s+utilities\s*\{/;
 const MERGE_PREFIX = "\0tailcloak-merge:";
 const MERGE_RUNTIME = "\0tailcloak-merge-runtime";
@@ -104,7 +106,8 @@ export default function tailcloak(options: TailcloakConfig = {}): Plugin[] {
         filter: { id: { include: /\.css(?:$|\?)/, exclude: /\.module\.css(?:$|\?)/ } },
         async handler(code, id) {
           const file = cleanId(id);
-          if (!CSS_RE.test(file) || MODULE_CSS_RE.test(file) || !UTILITIES_RE.test(code)) return;
+          if (!CSS_RE.test(file) || MODULE_CSS_RE.test(file) || ASSET_QUERY_RE.test(id)) return;
+          if (!UTILITIES_RE.test(code) && !isTailwindStylesheet(file)) return;
           const resolved = await config;
           if (!resolved.enabled) return;
           const root = postcss.parse(code, { from: file });
