@@ -18,7 +18,13 @@ function getProcessor(rawOptions: Record<string, unknown>): Processor {
 
 export default function tailcloakCssLoader(this: LoaderContext, source: string, map?: unknown) {
   const callback = this.async();
-  if (!isTailwindStylesheet(this.resourcePath, source)) return callback(null, source, map);
+  // Turbopack runs this after PostCSS in Next 15.3 and 15.4, so `source` can be Tailwind's output.
+  if (
+    !isTailwindStylesheet(this.resourcePath, source) &&
+    !isTailwindStylesheet(this.resourcePath)
+  ) {
+    return callback(null, source, map);
+  }
 
   getProcessor(this.getOptions())
     .process(source, {
