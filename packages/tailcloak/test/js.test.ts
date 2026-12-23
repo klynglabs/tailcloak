@@ -65,6 +65,10 @@ describe("transformJs", () => {
     );
   });
 
+  test.each(["x.js", "x.mjs"])("JSX in %s", (file) => {
+    expect(run(`<div className="flex" />`, file)).toBe(`<div className="${n("flex")}" />`);
+  });
+
   test("lookup maps read by key", () => {
     const out = run(`const sizes = { sm: "text-sm", lg: { pad: "p-4" } } as const;
       const list = ["flex"];

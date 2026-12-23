@@ -182,7 +182,8 @@ export function findClassTargets(
   filename: string,
   config: JsTransformOptions["config"],
 ): ClassTarget[] | null {
-  const parsed = parseSync(filename, code);
+  const lang = /\.m?js$/.test(filename) ? "jsx" : undefined;
+  const parsed = parseSync(filename, code, { lang });
   if (parsed.errors.some((e) => e.severity === "Error")) return null;
 
   const targets: ClassTarget[] = [];
