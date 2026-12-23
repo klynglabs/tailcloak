@@ -41,13 +41,13 @@ Any `tailcloak.config.{ts,mts,cts,js,mjs,cjs}` works, and it works without `tail
 - `combine` (default `true`): one name per class string. Set `false` to rename each class on its own.
 - `enabled` (default: production builds): dev servers are left alone so DevTools stay readable.
 - `css` (default: found automatically): Tailwind entry stylesheets, relative to `root`. See [Finding the stylesheet](#finding-the-stylesheet).
-- `attributes` (default `["class", "className"]`): JSX attributes and object keys that hold classes. `*ClassName` attributes are always included.
+- `attributes` (default `["class", "className"]`): JSX attributes and object keys that hold classes. `*ClassName` attributes and the values of `classNames` objects are always included.
 - `functions` (default `cn`, `clsx`, `cx`, `classnames`, `classNames`, `twMerge`, `twJoin`, `tw`): helpers whose arguments are classes. `cva` and `tv` are always supported.
 - `exclude` (default `[]`): strings or RegExps for classes that keep their names, e.g. classes toggled by third-party scripts.
 - `sources` (default `[]`): extra folders whose class strings are combined like your own. `@source` folders are already included.
 - `merge` (default: `twMerge` from `tailwind-merge` or `cn`): your merge function, if it has a custom config. See [Merging conflicts](#merging-conflicts).
 - `manifest` (default: none): path of a JSON file mapping every name back to its classes, for debugging. Keep it out of your public folder.
-- `root` (default: project root): where to look for the config, stylesheets and sources.
+- `root` (default: project root): where to look for the config, stylesheets and sources. Only works as a plugin option.
 
 ## Finding the stylesheet
 
@@ -141,10 +141,12 @@ That package needs `tailwindcss` in its own `dependencies` or `devDependencies`.
 
 Anything the build can't see statically is not renamed:
 
-- **Dynamic names** like `` `bg-${color}-500` ``. Tailwind can't generate these either, so write them out in full.
-- **Classes in other places**, like `querySelector`, `classList.add` or props not named `*className`. Add the helper to `functions`, or the classes to `exclude`.
+- **Dynamic names** like `` `bg-${color}-500` ``. Write them out in full, or add them to `exclude` if you generate them with `@source inline()`.
+- **Classes in other places**, like `querySelector`, `classList.add`, HTML files or props not named `*className`. Add the helper to `functions`, or the classes to `exclude`.
+- **Classes passed around as data**, like constants from another file, values inside `.map()` or strings a function returns. Wrap the strings in `cn()`.
+- **Classes with a backslash**, like `before:content-['\201C']`. They keep their name and still work.
 - **Prebuilt `node_modules` components.** If they use Tailwind classes, add those to `exclude`.
-- **Your own `.group` / `.peer` styles** get renamed with Tailwind's markers. Add them to `exclude`.
+- **Your own styles for a class Tailwind also has**, like `.container` or `.group`, stop matching. Add the class to `exclude`.
 
 Some [merge conflicts](#merging-conflicts) are still decided by CSS order:
 

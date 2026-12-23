@@ -26,6 +26,8 @@ export default defineConfig({
 
 `vite build` obfuscates, `vite dev` does not.
 
+Classes in `index.html` are not renamed. Set them from your components, or add them to `exclude`.
+
 ## Options
 
 Set them in `tailcloak.config.ts`, or inline: `tailcloak({ prefix: "tc_" })`. See the [option reference](https://github.com/klynglabs/tailcloak/tree/main/packages/tailcloak#readme).
