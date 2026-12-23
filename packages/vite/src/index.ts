@@ -15,7 +15,8 @@ import type { Logger, Plugin } from "vite";
 
 export { defineConfig, type TailcloakConfig } from "tailcloak";
 
-const SOURCE_RE = /\.[cm]?[jt]sx?$/;
+const SOURCE_RE = /\.[cm]?[jt]sx?(?:$|\?)/;
+const NODE_MODULES_RE = /\/node_modules\//;
 const CSS_RE = /\.css$/;
 const MODULE_CSS_RE = /\.module\.css$/;
 const UTILITIES_RE = /@layer\s+utilities\s*\{/;
@@ -51,9 +52,10 @@ export default function tailcloak(options: TailcloakConfig = {}): Plugin[] {
         logged = true;
       },
       transform: {
-        filter: { id: { include: SOURCE_RE, exclude: /\/node_modules\// } },
+        filter: { id: { include: SOURCE_RE, exclude: NODE_MODULES_RE } },
         async handler(code, id) {
-          if (id.startsWith("\0")) return;
+          // Older Vite 6 and Rollup 4 versions ignore `filter`.
+          if (id.startsWith("\0") || !SOURCE_RE.test(id) || NODE_MODULES_RE.test(id)) return;
           const resolved = await config;
           if (!resolved.enabled) return;
           const file = cleanId(id);

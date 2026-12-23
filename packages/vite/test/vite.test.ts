@@ -52,6 +52,11 @@ describe("@tailcloak/vite", () => {
     ]);
   });
 
+  test("obfuscates modules imported with a query", async () => {
+    const { js } = await run();
+    expect(js).toMatch(/className: "tc_\w+"/);
+  });
+
   test("does nothing when disabled", async () => {
     const { js, css } = await run({ enabled: false });
     expect(js).toContain(`"flex p-4 custom text-sm"`);
