@@ -1,5 +1,9 @@
-export const formatMessage = (message: string): string => `[tailcloak] ${message}`;
-
 const list = new Intl.ListFormat("en", { type: "conjunction" });
 
-export const formatList = (items: string[]): string => list.format(items);
+export function formatMessage(message: string): string {
+  return `[tailcloak] ${message}`;
+}
+
+export function formatList(items: string[]): string {
+  return list.format(items);
+}

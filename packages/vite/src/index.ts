@@ -22,7 +22,9 @@ const UTILITIES_RE = /@layer\s+utilities\s*\{/;
 const MERGE_PREFIX = "\0tailcloak-merge:";
 const MERGE_RUNTIME = "\0tailcloak-merge-runtime";
 
-const cleanId = (id: string) => id.replace(/[?#].*$/, "");
+function cleanId(id: string): string {
+  return id.replace(/[?#].*$/, "");
+}
 
 export default function tailcloak(options: TailcloakConfig = {}): Plugin[] {
   let config!: Promise<ResolvedConfig>;

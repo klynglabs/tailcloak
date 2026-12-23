@@ -4,12 +4,14 @@ import { join, relative } from "node:path";
 
 import { CONFIG_FILES, findWorkspaceRoot, generateSeed } from "./config.ts";
 
-const template = (seed: string) => `import type { TailcloakConfig } from "tailcloak";
+function template(seed: string): string {
+  return `import type { TailcloakConfig } from "tailcloak";
 
 export default {
   seed: "${seed}",
 } satisfies TailcloakConfig;
 `;
+}
 
 function canResolveTailcloak(root: string): boolean {
   try {

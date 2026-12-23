@@ -41,8 +41,9 @@ const JS_CSS_IMPORT_RE =
 const CSS_IMPORT_RE = /@import\s+(?:url\(\s*)?["']([^"'\n]+)["']/g;
 const SKIPPED_CSS_IMPORT_RE = /^(?:tailwindcss(?:\/|$)|[a-z][\w+.-]*:|\/\/)/i;
 
-const isStylesheet = (name: string): boolean =>
-  name.endsWith(".css") && !name.endsWith(".module.css");
+function isStylesheet(name: string): boolean {
+  return name.endsWith(".css") && !name.endsWith(".module.css");
+}
 
 interface Scan {
   mtime: number;
@@ -232,10 +233,11 @@ const MARKER_RE = /^(?:[\w-]+:)?(?:group|peer)(?:\/\S+)?$/;
 const CANDIDATE_HINT_RE = /^[!@\w[(*-]/;
 
 function isExcluded(token: string, exclude: ClassMatcher[]): boolean {
-  for (const m of exclude) {
-    if (typeof m === "string" ? m === token : ((m.lastIndex = 0), m.test(token))) return true;
-  }
-  return false;
+  return exclude.some((matcher) => {
+    if (typeof matcher === "string") return matcher === token;
+    matcher.lastIndex = 0;
+    return matcher.test(token);
+  });
 }
 
 export function createClassifier(
@@ -251,18 +253,11 @@ export function createClassifier(
     test(token) {
       let result = cache.get(token);
       if (result !== undefined) return result;
-      result = false;
-      if (token.length > 0 && CANDIDATE_HINT_RE.test(token) && !isExcluded(token, exclude)) {
-        if (MARKER_RE.test(token)) result = true;
-        else {
-          for (const ds of designSystems) {
-            if (ds.candidatesToCss([token])[0]) {
-              result = true;
-              break;
-            }
-          }
-        }
-      }
+      result =
+        CANDIDATE_HINT_RE.test(token) &&
+        !isExcluded(token, exclude) &&
+        (MARKER_RE.test(token) ||
+          designSystems.some((system) => Boolean(system.candidatesToCss([token])[0])));
       cache.set(token, result);
       return result;
     },
@@ -282,7 +277,9 @@ function signature(files: string[]): string {
   return files.map((f) => `${f}:${statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0}`).join("|");
 }
 
-const isFile = (file: string) => statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+function isFile(file: string): boolean {
+  return statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+}
 
 export function tailwindEntries(config: ResolvedConfig): string[] {
   if (config.css) {

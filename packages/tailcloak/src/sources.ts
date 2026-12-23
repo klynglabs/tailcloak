@@ -11,15 +11,19 @@ const SOURCE_RE = /\.[cm]?[jt]sx?$/;
 const DECLARATION_RE = /\.d\.[cm]?ts$/;
 export const MAX_DEPTH = 32;
 
-export const isScannedDir = (name: string): boolean =>
-  !name.startsWith(".") && !IGNORED_DIRS.has(name);
-
-export const isSourceName = (name: string): boolean =>
-  SOURCE_RE.test(name) && !DECLARATION_RE.test(name);
-
 type SourceDirs = Pick<ResolvedConfig, "root" | "sources">;
 
-const sourceDirs = (config: SourceDirs): string[] => [config.root, ...config.sources];
+export function isScannedDir(name: string): boolean {
+  return !name.startsWith(".") && !IGNORED_DIRS.has(name);
+}
+
+export function isSourceName(name: string): boolean {
+  return SOURCE_RE.test(name) && !DECLARATION_RE.test(name);
+}
+
+function sourceDirs(config: SourceDirs): string[] {
+  return [config.root, ...config.sources];
+}
 
 function isUnder(dir: string, file: string): boolean {
   const rel = relative(dir, file);
