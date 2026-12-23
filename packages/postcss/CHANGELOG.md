@@ -1,5 +1,21 @@
 # @tailcloak/postcss
 
+## 0.6.0
+
+### Patch Changes
+
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+  - tailcloak@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes

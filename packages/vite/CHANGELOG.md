@@ -1,5 +1,24 @@
 # @tailcloak/vite
 
+## 0.6.0
+
+### Patch Changes
+
+- a6c23e9: Fix unstyled pages when JSX is written in `.js` or `.mjs` files.
+- a6c23e9: Fix classes staying unstyled in modules imported with a query, like `route.tsx?split`, and classes inside `node_modules` being renamed with older Vite 6 and Rollup 4 versions.
+- a6c23e9: Fix unstyled pages when Tailwind's utilities are imported without a layer, like `@import "tailwindcss/utilities.css"`.
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+  - tailcloak@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

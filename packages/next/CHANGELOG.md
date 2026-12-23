@@ -1,5 +1,28 @@
 # @tailcloak/next
 
+## 0.6.0
+
+### Patch Changes
+
+- a6c23e9: Fix unstyled pages when JSX is written in `.js` or `.mjs` files.
+- a6c23e9: Fix Next 15 Turbopack builds failing when `turbopack.rules` already has a `*.css` rule.
+- a6c23e9: Fix Next 15 builds that use `next.config.ts` and `tailwind-merge` or `cn` failing with `_to_consumable_array is not defined`.
+- a6c23e9: Fix Next 15 Turbopack builds renaming classes inside `node_modules`.
+- a6c23e9: Fix unstyled pages in Next 15.3 and 15.4 Turbopack builds, where class names were obfuscated in the HTML and JS but not in the CSS.
+- a6c23e9: Fix `next start` failing when the stylesheet, sources or seed are not deployed with the build.
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+- Updated dependencies [a6c23e9]
+  - tailcloak@0.6.0
+  - @tailcloak/postcss@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes
