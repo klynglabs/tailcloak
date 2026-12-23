@@ -12,9 +12,10 @@ const SOURCE_GLOB = "*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}";
 const CSS_GLOB = "*.css";
 const CSS_PREFILTER = /@import|@tailwind/;
 
-export function nextMajor(): number {
-  const { version } = createRequire(import.meta.filename)("next/package.json");
-  return Number.parseInt(version, 10);
+export function nextMajor(root: string): number {
+  const require = createRequire(import.meta.filename);
+  const file = require.resolve("next/package.json", { paths: [root, import.meta.dirname] });
+  return Number.parseInt(require(file).version, 10);
 }
 
 function addRule(rules: TurbopackRules, glob: string, rule: unknown) {

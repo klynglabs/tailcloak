@@ -58,7 +58,7 @@ export function withTailcloak(
     const rules = addTurbopackRules(
       base.turbopack?.rules as TurbopackRules | undefined,
       { js: jsLoader, css: cssLoader, prefilter: createPrefilter(config) },
-      nextMajor(),
+      nextMajor(config.root),
     );
 
     const userWebpack = base.webpack as WebpackFn | undefined | null;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -10,7 +10,7 @@ import { createMergeRuntime, resolveConfig } from "tailcloak";
 
 import cssLoader from "../src/css-loader.ts";
 import { withTailcloak } from "../src/index.ts";
-import { addTurbopackRules } from "../src/turbopack.ts";
+import { addTurbopackRules, nextMajor } from "../src/turbopack.ts";
 
 const SEED = "test-seed-0123456789";
 
@@ -69,6 +69,13 @@ describe("withTailcloak", () => {
     const base = { reactStrictMode: true };
     const config = withTailcloak(base, { root, enabled: true });
     expect(await config("phase-production-server", context)).toBe(base);
+  });
+
+  test("reads the Next version the app uses", async () => {
+    const root = mkdtempSync(join(tmpdir(), "tailcloak-"));
+    mkdirSync(join(root, "node_modules/next"), { recursive: true });
+    writeFileSync(join(root, "node_modules/next/package.json"), `{ "version": "15.3.0" }`);
+    expect(nextMajor(root)).toBe(15);
   });
 
   test("calls the user's webpack function", async () => {
