@@ -10,6 +10,7 @@ export interface MergeTable {
 type Merge = (...inputs: any[]) => string;
 
 // Inlined into the app's bundle with toString(), so it can't reference anything outside itself.
+// Spread, for...of and array destructuring do that in Next 15, which compiles this to ES5.
 export function createMerge({ names, slots, removes, combined }: MergeTable) {
   const members = new Map(Object.entries(combined));
   names.forEach((name, i) => members.set(name, [i]));
@@ -22,16 +23,15 @@ export function createMerge({ names, slots, removes, combined }: MergeTable) {
       if (!all) continue;
       const kept = all.filter((index) => !slots[index] || !removed.has(slots[index].join(":")));
       if (kept.length < all.length) tokens[i] = kept.map((index) => names[index]).join(" ");
-      for (const index of kept) {
-        if (!slots[index]) continue;
-        const [scope, group] = slots[index];
-        for (const other of removes[group]!) removed.add(`${scope}:${other}`);
-      }
+      kept.forEach((index) => {
+        const slot = slots[index];
+        if (slot) removes[slot[1]]!.forEach((other) => removed.add(`${slot[0]}:${other}`));
+      });
     }
     return tokens.filter(Boolean).join(" ");
   }
 
   return (merge: Merge): Merge =>
     (...inputs) =>
-      resolve(merge(...inputs));
+      resolve(merge.apply(null, inputs));
 }

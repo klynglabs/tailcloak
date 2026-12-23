@@ -3,6 +3,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { loadBindings, transformSync } from "next/dist/build/swc";
+import { createMergeRuntime, resolveConfig } from "tailcloak";
+
 import { withTailcloak } from "../src/index.ts";
 
 const SEED = "test-seed-0123456789";
@@ -40,6 +43,15 @@ describe("withTailcloak", () => {
       "@tailcloak/next/loader",
       "@tailcloak/next/css-loader",
     ]);
+  });
+
+  test("inlines a merge runtime that survives Next 15 compiling it to ES5", async () => {
+    await loadBindings();
+    const { code } = (await createMergeRuntime(
+      resolveConfig({ root: FIXTURE, enabled: true, seed: SEED }),
+    ))!;
+    const es5 = transformSync(code, { jsc: { target: "es5" } }).code;
+    expect(es5).not.toMatch(/function _|@swc\/helpers/);
   });
 
   test("returns the config untouched when disabled", async () => {
