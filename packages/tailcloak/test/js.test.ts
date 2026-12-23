@@ -59,6 +59,28 @@ describe("transformJs", () => {
     );
   });
 
+  test("values joined to other text are only renamed when a space separates them", () => {
+    const glued = [
+      'const look = "flex"; <p className={`btn-${look}`} />',
+      'const look = "flex"; <p className={"btn-" + look} />',
+      '<p className={`btn-${on ? "flex" : "x"}`} />',
+      '<p className={"flex" + size} />',
+    ];
+    for (const code of glued) expect(run(code)).toBe(code);
+
+    const flex = n("flex");
+    const pad = n("p-4");
+    expect(run(`<p className={"flex " + (on ? "p-4" : "x")} />`)).toBe(
+      `<p className={"${flex} " + (on ? "${pad}" : "x")} />`,
+    );
+    expect(run('<p className={`flex${on ? " p-4" : ""}`} />')).toBe(
+      `<p className={\`${flex}\${on ? " ${pad}" : ""}\`} />`,
+    );
+    expect(run(`const a = "flex"; const b = " p-4"; <p className={a + b} />`)).toBe(
+      `const a = "${flex}"; const b = " ${pad}"; <p className={a + b} />`,
+    );
+  });
+
   test("same-file constants", () => {
     expect(run(`const base = "flex p-4"; <div className={base} />`)).toBe(
       `const base = "${n("flex")} ${n("p-4")}"; <div className={base} />`,

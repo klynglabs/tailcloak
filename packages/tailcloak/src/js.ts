@@ -77,6 +77,33 @@ function memberKey(node: Node): string | undefined {
   return typeof node.property.value === "string" ? node.property.value : undefined;
 }
 
+/** Whether a string touches other text at one end, or null if that's unknown. */
+type Open = boolean | null;
+
+function touchesEdge(text: string, edge: 0 | -1): boolean {
+  return text !== "" && !WS_RE.test(text.at(edge)!);
+}
+
+function touches(input: Node, edge: 0 | -1): Open {
+  const node = unwrap(input);
+  switch (node?.type) {
+    case "Literal":
+      return typeof node.value === "string" ? touchesEdge(node.value, edge) : null;
+    case "TemplateLiteral": {
+      const text: string = node.quasis.at(edge).value.raw;
+      return text === "" ? null : touchesEdge(text, edge);
+    }
+    case "BinaryExpression":
+      return touches(edge === 0 ? node.left : node.right, edge);
+    case "ConditionalExpression": {
+      const consequent = touches(node.consequent, edge);
+      return consequent === touches(node.alternate, edge) ? consequent : null;
+    }
+    default:
+      return null;
+  }
+}
+
 export type ClassTarget =
   | { kind: "range"; start: number; end: number; openStart: boolean; openEnd: boolean }
   | { kind: "key"; start: number; end: number; name: string; shorthand: boolean };
@@ -199,44 +226,60 @@ export function findClassTargets(
   const attributes = new Set(config.attributes);
   const clsxFunctions = new Set(config.functions);
   const constants = new Map<string, Node[]>();
-  const pendingIdentifiers: { name: string; lookup: boolean; key?: string }[] = [];
+  const pendingIdentifiers: (
+    | { name: string; lookup: true; key?: string }
+    | { name: string; lookup: false; openStart: boolean; openEnd: boolean }
+  )[] = [];
 
   const isClassAttribute = (attr: string) => attributes.has(attr) || attr.endsWith("ClassName");
 
-  const addRange = (start: number, end: number, openStart: boolean, openEnd: boolean) => {
-    targets.push({ kind: "range", start, end, openStart, openEnd });
+  const addRange = (start: number, end: number, openStart: Open, openEnd: Open) => {
+    targets.push({
+      kind: "range",
+      start,
+      end,
+      openStart: openStart !== false,
+      openEnd: openEnd !== false,
+    });
   };
 
-  const visitString = (node: Node, openStart = false, openEnd = false) => {
+  const visitString = (node: Node, openStart: Open = false, openEnd: Open = false) => {
     if (seen.has(node.start)) return;
     seen.add(node.start);
     addRange(node.start + 1, node.end - 1, openStart, openEnd);
   };
 
-  const visitTemplate = (node: Node, openStart = false, openEnd = false) => {
+  const visitTemplate = (node: Node, openStart: Open = false, openEnd: Open = false) => {
     if (seen.has(node.start)) return;
     seen.add(node.start);
     const quasis = node.quasis as Node[];
+    const expressions = node.expressions as Node[];
     quasis.forEach((quasi, i) => {
       const lead = code[quasi.start] === "`" || code[quasi.start] === "}" ? 1 : 0;
       const start = quasi.start + lead;
       const raw: string = quasi.value.raw;
-      const first = i === 0;
-      const last = i === quasis.length - 1;
+      const before = expressions[i - 1];
+      const after = expressions[i];
       addRange(
         start,
         start + raw.length,
-        first ? openStart : !WS_RE.test(raw[0] ?? " "),
-        last ? openEnd : !WS_RE.test(raw.at(-1) ?? " "),
+        before ? touches(before, -1) : openStart,
+        after ? touches(after, 0) : openEnd,
       );
     });
-    for (const expr of node.expressions as Node[]) visitClassExpression(expr);
+    expressions.forEach((expr, i) => {
+      visitClassExpression(
+        expr,
+        touchesEdge(quasis[i]!.value.raw, -1),
+        touchesEdge(quasis[i + 1]!.value.raw, 0),
+      );
+    });
   };
 
   function visitClassExpression(
     input: Node | null | undefined,
-    openStart = false,
-    openEnd = false,
+    openStart: Open = false,
+    openEnd: Open = false,
   ) {
     const node = unwrap(input);
     if (!node) return;
@@ -260,8 +303,8 @@ export function findClassTargets(
         return;
       case "BinaryExpression":
         if (node.operator === "+") {
-          visitClassExpression(node.left, openStart, true);
-          visitClassExpression(node.right, true, openEnd);
+          visitClassExpression(node.left, openStart, touches(node.right, 0));
+          visitClassExpression(node.right, touches(node.left, -1), openEnd);
         }
         return;
       case "ArrayExpression":
@@ -279,7 +322,12 @@ export function findClassTargets(
         visitCall(node);
         return;
       case "Identifier":
-        pendingIdentifiers.push({ name: node.name, lookup: false });
+        pendingIdentifiers.push({
+          name: node.name,
+          lookup: false,
+          openStart: openStart === true,
+          openEnd: openEnd === true,
+        });
         return;
       case "MemberExpression":
         visitLookupTable(node);
@@ -453,7 +501,7 @@ export function findClassTargets(
     resolved.add(id);
     for (const init of constants.get(identifier.name) ?? []) {
       if (identifier.lookup) visitLookupTable(init, identifier.key);
-      else visitClassExpression(init);
+      else visitClassExpression(init, identifier.openStart, identifier.openEnd);
     }
   }
 
