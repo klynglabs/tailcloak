@@ -1,5 +1,12 @@
 # @tailcloak/postcss
 
+## 0.7.0
+
+### Patch Changes
+
+- Updated dependencies [4c0c02c]
+  - tailcloak@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes
