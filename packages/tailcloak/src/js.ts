@@ -385,9 +385,11 @@ export function findClassTargets(
   }
 
   function visitClassAttribute(name: string | undefined, value: Node | null | undefined) {
-    if (name === "classNames") visitLookupTable(value);
-    else if (name && (attributes.has(name) || name.endsWith("ClassName"))) {
-      visitClassExpression(value);
+    if (
+      name === "classNames" ||
+      (name !== undefined && (attributes.has(name) || name.endsWith("ClassName")))
+    ) {
+      visitLookupTable(value);
     }
   }
 
