@@ -154,6 +154,15 @@ describe("transformJs", () => {
     );
   });
 
+  test("className object values", () => {
+    expect(run(`<A className={{ table: "flex p-4", on: ok }} />`)).toBe(
+      `<A className={{ table: "${n("flex")} ${n("p-4")}", on: ok }} />`,
+    );
+    expect(run(`const slots = { inner: "flex" }; <A className={slots} />`)).toBe(
+      `const slots = { inner: "${n("flex")}" }; <A className={slots} />`,
+    );
+  });
+
   test("cva: base, variants and compoundVariants, but not variant keys", () => {
     const out = run(`cva("flex", {
       variants: { size: { sm: "text-sm", lg: ["p-4"] } },
