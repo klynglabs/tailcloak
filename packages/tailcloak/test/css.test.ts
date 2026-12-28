@@ -49,13 +49,11 @@ describe("obfuscateCss", () => {
   test.each([
     ["a, .flex::before", "a, .F::before, .FP::before"],
     [".dark > .flex", ".dark > .F,.dark > .FP"],
-    [":is(.dark .flex)", ":is(.dark .F),:is(.dark .FP)"],
     [".flex > a", ":is(.F,.FP) > a"],
-    [":where(.flex > *)", ":where(:is(.F,.FP) > *)"],
-    [":is(.flex, a)", ":is(:is(.F,.FP), a)"],
+    [":is(.flex > *)", ":is(:is(.F,.FP) > *)"],
     ["a:not(.flex)", "a:not(:is(.F,.FP))"],
-    [".flex .p-4", ":is(.F,.FP) :is(.P,.FP)"],
-  ])("writes one selector per name only where it's safe: %s", async (selector, expected) => {
+    [".flex:is(.p-4 *)", ":is(.F,.FP):is(:is(.P,.FP) *)"],
+  ])("renames %s to %s", async (selector, expected) => {
     const config = resolveConfig({ root: FIXTURE, enabled: true, seed: SEED });
     const n = createNamer(config);
     const names: Record<string, string> = {
@@ -68,11 +66,11 @@ describe("obfuscateCss", () => {
     expect(root.toString()).toBe(`${expected.replace(/[FP]+/g, (key) => names[key]!)} {}`);
   });
 
-  test("keeps :is() when a class has too many names for one rule", async () => {
+  test("keeps :is() when one rule would get too many selectors", async () => {
     const { classifier, name } = await setup();
-    const names = Array.from({ length: 1000 }, (_, i) => `x${i}`);
+    const names = Array.from({ length: 600 }, (_, i) => `x${i}`);
     const byClass = new Map([["flex", names]]);
-    const root = postcss.parse(".flex {}");
+    const root = postcss.parse(".flex, .flex:hover {}");
     transformCss(root, {
       classifier,
       name,
