@@ -6,9 +6,10 @@ import { join } from "node:path";
 import postcss from "postcss";
 
 import { resolveConfig } from "../src/config.ts";
+import { transformCss } from "../src/css.ts";
 import { combinedName, createNamer } from "../src/hash.ts";
 import { obfuscateCss, obfuscateJs } from "../src/obfuscate.ts";
-import { FIXTURE, SEED } from "./helpers.ts";
+import { FIXTURE, SEED, setup } from "./helpers.ts";
 
 const compiled = String.raw`
 .flex { color: red }
@@ -35,14 +36,47 @@ describe("obfuscateCss", () => {
     expect(css).toContain(`.${n("hover:bg-red-500")}:hover`);
   });
 
-  test("combined names match through :is() without moving rules", async () => {
+  test("combined names get their own selectors without moving rules", async () => {
     const { css, n } = await run();
     const fp = combinedName(n, ["flex", "p-4"]);
     const th = combinedName(n, ["hover:bg-red-500", "text-sm"]);
-    expect(css).toContain(`:is(.${n("flex")},.${fp}) { display: flex }`);
-    expect(css).toContain(`:is(.${n("p-4")},.${fp}) { padding: 1rem }`);
-    expect(css).toContain(`:is(.${n("hover:bg-red-500")},.${th}):hover`);
+    expect(css).toContain(`.${n("flex")},.${fp} { display: flex }`);
+    expect(css).toContain(`.${n("p-4")},.${fp} { padding: 1rem }`);
+    expect(css).toContain(`.${n("hover:bg-red-500")}:hover,.${th}:hover {`);
     expect(css).toContain(`.${n("md:grid")} { display: grid }`);
+  });
+
+  test.each([
+    ["a, .flex::before", "a, .F::before, .FP::before"],
+    [".dark > .flex", ".dark > .F,.dark > .FP"],
+    [".flex > a", ":is(.F,.FP) > a"],
+    [":is(.flex > *)", ":is(:is(.F,.FP) > *)"],
+    ["a:not(.flex)", "a:not(:is(.F,.FP))"],
+    [".flex:is(.p-4 *)", ":is(.F,.FP):is(:is(.P,.FP) *)"],
+  ])("renames %s to %s", async (selector, expected) => {
+    const config = resolveConfig({ root: FIXTURE, enabled: true, seed: SEED });
+    const n = createNamer(config);
+    const names: Record<string, string> = {
+      F: n("flex"),
+      P: n("p-4"),
+      FP: combinedName(n, ["flex", "p-4"]),
+    };
+    const root = postcss.parse(`${selector} {}`);
+    await obfuscateCss(root, config);
+    expect(root.toString()).toBe(`${expected.replace(/[FP]+/g, (key) => names[key]!)} {}`);
+  });
+
+  test("keeps :is() when one rule would get too many selectors", async () => {
+    const { classifier, name } = await setup();
+    const names = Array.from({ length: 600 }, (_, i) => `x${i}`);
+    const byClass = new Map([["flex", names]]);
+    const root = postcss.parse(".flex, .flex:hover {}");
+    transformCss(root, {
+      classifier,
+      name,
+      combinations: { byClass, owners: new Map(), files: [] },
+    });
+    expect(root.toString()).toStartWith(`:is(.${name("flex")},.x0,`);
   });
 
   test("CSS and JS agree on combined names, and sources are dependencies", async () => {
@@ -80,7 +114,7 @@ describe("obfuscateCss", () => {
     const code = await Bun.file(shared).text();
     const { css, config, n } = await run({ sources: ["../shared"] });
     const combined = combinedName(n, ["md:grid", "p-4"]);
-    expect(css).toContain(`:is(.${n("md:grid")},.${combined})`);
+    expect(css).toContain(`.${n("md:grid")},.${combined} {`);
     expect((await obfuscateJs(code, shared, config)).result!.code).toContain(`"${combined}"`);
 
     const plain = resolveConfig({ root: FIXTURE, enabled: true, seed: SEED });
@@ -96,7 +130,7 @@ describe("obfuscateCss", () => {
     const combined = combinedName(n, ["md:grid", "p-4"]);
     const root = postcss.parse(compiled);
     const { dependencies } = await obfuscateCss(root, config);
-    expect(root.toString()).toContain(`:is(.${n("md:grid")},.${combined})`);
+    expect(root.toString()).toContain(`.${n("md:grid")},.${combined} {`);
     expect(dependencies).toContain(shared);
     expect((await obfuscateJs(code, shared, config)).result!.code).toContain(`"${combined}"`);
   });

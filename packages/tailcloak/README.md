@@ -86,12 +86,13 @@ In CSS, only Tailwind utilities (including your `@utility` definitions) are rena
 The build collects every class string in your sources and gives each one a single name. Each utility rule then also matches the combined names that use it:
 
 ```css
-:is(.tc_YsG1s8, .tc_UwcxCM) {
+.tc_YsG1s8,
+.tc_UwcxCM {
   display: flex;
 }
 ```
 
-`:is()` keeps single-class specificity and no rule moves, so the cascade is exactly Tailwind's. Strings joined at runtime, like `cn("px-4", variants[variant], className)`, get one name per string.
+Every selector keeps its specificity and no rule moves, so the cascade is exactly Tailwind's. Strings joined at runtime, like `cn("px-4", variants[variant], className)`, get one name per string.
 
 ## Merging conflicts
 

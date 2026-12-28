@@ -1,9 +1,12 @@
 import type { AtRule, Container, Root } from "postcss";
-import selectorParser from "postcss-selector-parser";
+import selectorParser, { type ClassName, type Selector } from "postcss-selector-parser";
 
 import type { Namer } from "./hash.ts";
 import { collision, type Combinations } from "./sources.ts";
 import type { Classifier } from "./tailwind.ts";
+
+// Chromium ignores a rule's selectors after the first 8192 parts, and `.a:hover` has two.
+const MAX_SELECTORS_PER_RULE = 1000;
 
 export interface CssTransformOptions {
   classifier: Classifier;
@@ -43,24 +46,41 @@ export function transformCss(root: Root, options: CssTransformOptions): CssTrans
     return names;
   };
 
-  const processor = selectorParser((selectors) => {
-    selectors.walkClasses((node) => {
+  const renameSelector = (selector: Selector, maxNames: number): string[] => {
+    const combined: ClassName[] = [];
+    selector.walkClasses((node) => {
       if (!classifier.test(node.value)) return;
       const names = namesFor(node.value);
-      if (names.length === 1) {
-        node.value = names[0]!;
-        return;
+      if (names.length === 1) node.value = names[0]!;
+      else combined.push(node);
+    });
+
+    // Chromium tests `:is(.a, .b)` against every element, which is slow on big pages.
+    const [target, second] = combined;
+    const lastCombinator = selector.nodes.findLastIndex(({ type }) => type === "combinator");
+    if (target && !second && selector.nodes.includes(target, lastCombinator + 1)) {
+      const names = namesFor(target.value);
+      if (names.length <= maxNames) {
+        return names.map((value) => {
+          target.value = value;
+          return selector.toString();
+        });
       }
+    }
+
+    for (const node of combined) {
       const is = selectorParser.pseudo({ value: ":is" });
-      for (const value of names) {
+      for (const value of namesFor(node.value)) {
         is.append(
           selectorParser.selector({ value: "", nodes: [selectorParser.className({ value })] }),
         );
       }
       node.replaceWith(is);
-    });
-  });
+    }
+    return [selector.toString()];
+  };
 
+  const parser = selectorParser();
   const selectorCache = new Map<string, string>();
   let scoped = false;
   root.walkAtRules("layer", (node) => {
@@ -72,7 +92,9 @@ export function transformCss(root: Root, options: CssTransformOptions): CssTrans
     if (scoped && !insideUtilitiesLayer(rule)) return;
     let next = selectorCache.get(rule.selector);
     if (next === undefined) {
-      next = processor.processSync(rule.selector, { lossless: true });
+      const { nodes } = parser.astSync(rule.selector);
+      const maxNames = MAX_SELECTORS_PER_RULE / nodes.length;
+      next = nodes.flatMap((selector) => renameSelector(selector, maxNames)).join(",");
       selectorCache.set(rule.selector, next);
     }
     rule.selector = next;
