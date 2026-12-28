@@ -1,5 +1,12 @@
 # @tailcloak/vite
 
+## 0.7.1
+
+### Patch Changes
+
+- Updated dependencies [bd7ef32]
+  - tailcloak@0.7.1
+
 ## 0.7.0
 
 ### Patch Changes
