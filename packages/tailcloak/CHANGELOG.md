@@ -1,5 +1,11 @@
 # tailcloak
 
+## 0.7.1
+
+### Patch Changes
+
+- bd7ef32: Make pages with many combined names render faster, by writing `.a, .b` instead of `:is(.a, .b)` where possible.
+
 ## 0.7.0
 
 ### Minor Changes
