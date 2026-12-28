@@ -55,8 +55,7 @@ export function transformCss(root: Root, options: CssTransformOptions): CssTrans
       else combined.push(node);
     });
 
-    // Chromium tests `:is(.a, .b)` against every element, so each name gets its own selector,
-    // unless a second class would repeat its whole list of names in every one of them.
+    // Chromium tests `:is(.a, .b)` against every element, which is slow on big pages.
     const [target, second] = combined;
     const lastCombinator = selector.nodes.findLastIndex(({ type }) => type === "combinator");
     if (target && !second && selector.nodes.includes(target, lastCombinator + 1)) {
